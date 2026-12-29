@@ -165,6 +165,106 @@ with sync_playwright() as pw:
     print("PASS untitled blocks, marker, compact toolbar, reading and pause")
     probe.close()
     print("PASS calendar, schedule sync and reminder navigation")
+    # Exercise native clipboard commands in an isolated, foreground Chromium page.
+    typing = browser.new_page(viewport={"width": 360, "height": 410}, has_touch=True)
+    typing.set_default_timeout(7000)
+    typing.on("pageerror", lambda error: errors.append(str(error)))
+    serve_app(typing, page_file)
+    typing.goto("http://localhost/index.html")
+    typing.wait_for_function("storageReady && location.hash==='#app'")
+    act, tap, keys = typing.evaluate, typing.tap, typing.keyboard
+
+    def tray(name):
+        tap(f'[data-panel="{name}"]')
+
+    act("editNote()")
+    tap("#noteEditor")
+    for cmd in ("bold", "italic", "underline"):
+        tap(f"[data-cmd={cmd}]")
+    tray("styles")
+    tap("[data-cmd=strikeThrough]")
+    keys.insert_text("Письмо")
+    assert act("['bold','italic','underline','strikeThrough'].every(c=>document.queryCommandState(c))")
+    keys.press("Control+a")
+    tray("styles")
+    typing.select_option("#typeSize", "5")
+    tray("styles")
+    tap("[data-style=h2]")
+    tray("styles")
+    tap("[data-cmd=justifyCenter]")
+    assert act("""!!$('noteEditor').querySelector('h2') &&
+        getComputedStyle($('noteEditor').querySelector('h2')).textAlign==='center'""")
+    keys.press("Control+z")
+    assert act("getComputedStyle($('noteEditor').querySelector('h2')).textAlign!=='center'")
+    keys.press("Control+y")
+    assert act("getComputedStyle($('noteEditor').querySelector('h2')).textAlign==='center'")
+    act("""() => {
+      const text=document.createTreeWalker($('noteEditor'),NodeFilter.SHOW_TEXT).nextNode();
+      getSelection().setBaseAndExtent(text,1,text,4);
+      rememberEditorSelection();
+    }""")
+    tray("ink")
+    typing.fill("[data-tray=ink] input[type=text]", "#138842")
+    tap("[data-tray=ink] .favorite")
+    tap("[data-tray=ink] .applyColor")
+    assert act("getSelection().toString()==='ись'")
+    tray("marker")
+    tap("[data-tray=marker] .swatches button:nth-child(2)")
+    assert act("""$('noteEditor').innerHTML.includes('background-color') &&
+        $('noteEditor').querySelector('font[color="#138842"]').textContent==='ись'""")
+    tray("marker")
+    tap("[data-tray=marker] .swatches button:last-child")
+    assert act("""$('noteEditor').querySelector('font[color="#138842"]').textContent==='ись' &&
+        !$('noteEditor').innerHTML.includes('rgb(255, 194, 149)')""")
+    keys.press("Control+a")
+    keys.press("Control+c")
+    keys.press("End")
+    keys.press("Enter")
+    keys.press("Control+v")
+    typing.wait_for_function("$('noteEditor').textContent.split('Письмо').length===3")
+    act("finishNote(false)")
+    first = act("editingNote")
+    act("editNote()")
+    tap("#noteEditor")
+    tray("lists")
+    typing.fill("#startAt", "37")
+    tap("#setStart")
+    keys.insert_text("Начало")
+    keys.press("Enter")
+    keys.insert_text("Продолжение")
+    keys.press("Enter")
+    keys.press("Enter")
+    keys.insert_text("Задача")
+    assert act("""$('noteEditor').querySelector('ol').start===37 &&
+        $('noteEditor').querySelectorAll('li').length===2""")
+    tray("lists")
+    tap("#checklistBtn")
+    keys.press("Enter")
+    keys.insert_text("Проверка")
+    keys.press("Enter")
+    keys.press("Enter")
+    keys.insert_text("Конец")
+    tap("#noteEditor input[type=checkbox]")
+    assert act("""$('noteEditor').querySelectorAll('.check-row').length===2 &&
+        ![...$('noteEditor').querySelectorAll('.check-row')].some(n=>n.textContent.includes('Конец'))""")
+    act("finishNote(false)")
+    second = act("editingNote")
+    typing.reload()
+    typing.wait_for_function("storageReady && location.hash==='#app'")
+    act("id=>editNote(id)", second)
+    assert act("""$('noteEditor').querySelector('ol').start===37 &&
+        $('noteEditor').querySelector('input').checked && $('noteEditor').textContent.includes('Конец')""")
+    act("finishNote(false)")
+    act("id=>editNote(id)", first)
+    assert act("""$('noteEditor').querySelector('h2') &&
+        $('noteEditor').querySelector('font[color="#138842"]') &&
+        getComputedStyle($('noteEditor').querySelector('font[size]')).fontSize==='24px'""")
+    tray("ink")
+    tap("[data-tray=ink] [data-tab=stars]")
+    assert typing.locator('[data-tray=ink] [aria-label="#138842"]').count() == 1
+    assert not errors, errors
+    typing.close()
+    print("PASS selection, clipboard, color, history, lists and reopening")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
     assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
     assert js("""async()=>{

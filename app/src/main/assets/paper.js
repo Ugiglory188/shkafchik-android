@@ -87,7 +87,7 @@ function paperTray(name){
  dock.hidden=!name;
  for(const tray of dock.children)tray.hidden=tray.dataset.tray!==name;
  for(const b of $('paperRow').querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===name));
- if(name)scheduleCaretFollow();
+ if(name){prepareTextTray(name);dock.scrollTop=0;scheduleCaretFollow()}
 }
 function setReading(on){
  const modal=$('noteModal');
@@ -112,6 +112,7 @@ function dismissPaperControls(){
  return true;
 }
 function openPaper(n){
+ resetTextTools();
  setReading(false);paperTheme();paperMenu(false);paperTray();
  paperStatus(n?'Сохранено ✓':'Новая заметка');
  paperStats(n);keepNoteEditorAboveKeyboard();
@@ -127,43 +128,19 @@ $('paperMore').onclick=()=>{
 $('paperMenu').addEventListener('click',e=>{if(e.target.id!=='paperTheme')paperMenu(false)});
 $('paperScroll').addEventListener('pointerdown',()=>{paperMenu(false);paperTray()});
 $('noteTitle').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('noteEditor').focus()}};
-$('editorToolbar').addEventListener('mousedown',e=>e.preventDefault());
+$('editorToolbar').addEventListener('mousedown',e=>{if(!e.target.closest('input,select,label'))e.preventDefault()});
 $('editorToolbar').addEventListener('pointerdown',()=>rememberEditorSelection());
 for(const b of $('paperRow').querySelectorAll('[data-panel]')){
  b.onclick=()=>{paperMenu(false);paperTray(b.getAttribute('aria-pressed')==='true'?null:b.dataset.panel)};
 }
-for(const b of $('paperPanels').querySelectorAll('[data-style]')){
- b.onclick=()=>applyBlockFormat(b.dataset.style);
-}
-$('paperPanels').addEventListener('click',()=>paperTray());
+$('paperPanels').addEventListener('click',e=>{
+ if(e.target.closest('#imageBtn,#attachBtn,#addDivider'))paperTray();
+});
 $('addDivider').onclick=()=>{
  restoreEditorSelection();
  document.execCommand('insertHorizontalRule',false,null);
  rememberEditorSelection();scheduleAutoSave();
 };
-for(const [name,command,indicator,colors] of [
- ['ink','foreColor','paperInk',['#bf4953','#be7028','#368664','#347dc4','#9263bf','#b4548a']],
- ['marker','hiliteColor','paperMarker',['#ffe999','#ffc295','#f9b5ce','#bce6b7','#badffa','#dac5f7']]
-]){
- const tray=document.querySelector('[data-tray="'+name+'"]');
- for(const color of [...colors,null]){
-  const b=document.createElement('button'),dot=document.createElement('span');
-  dot.className='dot';
-  if(color)dot.style.background=color;
-  else dot.textContent='⊘';
-  b.append(dot);
-  b.setAttribute('aria-label',color||'Убрать цвет');
-  b.onclick=()=>{
-   restoreEditorSelection();
-   const value=color||(name==='marker'?'transparent':getComputedStyle($('noteEditor')).color);
-   document.execCommand(command,false,value);
-   $(indicator).style.setProperty('--swatch',color||'currentColor');
-   for(const option of tray.children)option.setAttribute('aria-pressed',String(option===b));
-   rememberEditorSelection();scheduleAutoSave();
-  };
-  tray.append(b);
- }
-}
 document.addEventListener('selectionchange',()=>{
  if(!$('noteModal').classList.contains('show'))return;
  for(const b of $('paperRow').querySelectorAll('[data-cmd]')){
