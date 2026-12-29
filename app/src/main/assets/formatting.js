@@ -15,7 +15,7 @@ function convertTypedMarkerToList(ordered,startNumber=1){
  if(prev && prev.tagName===listTag)list=prev;
  else{
    list=document.createElement(listTag);
-   if(ordered)list.setAttribute('start',String(Math.max(1,startNumber||1)));
+   if(ordered)list.setAttribute('start',String(Number.isInteger(startNumber)?startNumber:1));
    block.parentNode.insertBefore(list,block);
  }
  const li=document.createElement('li');
@@ -29,7 +29,7 @@ function convertTypedMarkerToList(ordered,startNumber=1){
  const r=document.createRange();r.selectNodeContents(li);r.collapse(false);
  sel.removeAllRanges();sel.addRange(r);savedEditorRange=r.cloneRange();
 }
-$('noteEditor').addEventListener('input',()=>{
+$('noteEditor').addEventListener('input',e=>{
  rememberEditorSelection();
  // Markdown-like shortcuts: "1. " starts an ordered list; "- " or "* " starts bullets.
  const sel=window.getSelection();
@@ -38,7 +38,7 @@ $('noteEditor').addEventListener('input',()=>{
    if(node.nodeType===Node.TEXT_NODE && offset===node.textContent.length){
      const prefix=node.textContent.slice(0,offset);
      const match=prefix.match(/(^|\n)(\s*)(\d+\.|[-*])\s$/);
-     if(match){
+     if(match&&!e.isComposing&&!node.parentElement.closest('li,.check-row')){
        const marker=match[0];
        node.deleteData(offset-marker.length,marker.length);
        const ordered=/\d+\.$/.test(match[3]);
@@ -158,44 +158,6 @@ $('imageSize').oninput=e=>{
    scheduleAutoSave();
  }
 };
-document.querySelectorAll('#editorToolbar [data-cmd]').forEach(b=>{
- b.addEventListener('mousedown',e=>e.preventDefault());
- b.onclick=()=>{
-   restoreEditorSelection();
-   document.execCommand(b.dataset.cmd,false,null);
-   rememberEditorSelection();scheduleAutoSave();
- };
-});
-function currentEditorBlock(){
- const sel=window.getSelection();
- if(!sel || !sel.rangeCount)return null;
- let el=sel.getRangeAt(0).startContainer;
- if(el.nodeType===Node.TEXT_NODE)el=el.parentElement;
- return el && el.closest('#noteEditor p,#noteEditor h1,#noteEditor h2,#noteEditor h3,#noteEditor div,#noteEditor li');
-}
-function applyBlockFormat(tag){
- restoreEditorSelection();
- const block=currentEditorBlock();
- if(!block){document.execCommand('formatBlock',false,tag);rememberEditorSelection();scheduleAutoSave();return}
- // Keep list item semantics intact so numbering never restarts at every row.
- if(block.tagName==='LI'){
-   if(tag==='h2'){block.style.fontSize='1.35em';block.style.fontWeight='700'}
-   else if(tag==='h3'){block.style.fontSize='1.15em';block.style.fontWeight='650'}
-   else{block.style.fontSize='';block.style.fontWeight=''}
- }else{
-   const target=tag==='p'?'p':tag;
-   if(block.tagName.toLowerCase()!==target){
-     const replacement=document.createElement(target);
-     while(block.firstChild)replacement.appendChild(block.firstChild);
-     block.replaceWith(replacement);
-     const sel=window.getSelection(),r=document.createRange();
-     r.selectNodeContents(replacement);r.collapse(false);
-     sel.removeAllRanges();sel.addRange(r);
-   }
- }
- rememberEditorSelection();scheduleAutoSave();
-}
-
 function makeChecklistRow(){
  const row=document.createElement('div');row.className='check-row';
  const box=document.createElement('input');box.type='checkbox';box.setAttribute('contenteditable','false');
@@ -209,40 +171,6 @@ function focusChecklistText(text){
  sel.removeAllRanges();sel.addRange(range);
  $('noteEditor').focus();rememberEditorSelection();
 }
-$('checklistBtn').onclick=()=>{
- const editor=$('noteEditor');restoreEditorSelection();
- const sel=window.getSelection();
- let current=sel&&sel.rangeCount?sel.getRangeAt(0).startContainer:null;
- let node=current&&current.nodeType===Node.TEXT_NODE?current.parentElement:current;
- const currentRow=node&&node.closest?node.closest('.check-row'):null;
- const row=makeChecklistRow();
- if(currentRow&&editor.contains(currentRow)){
-   currentRow.insertAdjacentElement('afterend',row);
- }else{
-   const range=sel&&sel.rangeCount?sel.getRangeAt(0):null;
-   if(range&&editor.contains(range.startContainer)){
-     range.deleteContents();range.insertNode(row);
-   }else editor.append(row);
- }
- focusChecklistText(row.querySelector('.check-text'));scheduleAutoSave();
-};
-// Enter creates the next checkbox row; Shift+Enter adds a line within the same item.
-$('noteEditor').addEventListener('keydown',e=>{
- if(e.key!=='Enter')return;
- const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
- let node=sel.getRangeAt(0).startContainer;
- if(node.nodeType===Node.TEXT_NODE)node=node.parentElement;
- const text=node&&node.closest?node.closest('.check-text'):null;
- if(!text||!$('noteEditor').contains(text))return;
- e.preventDefault();
- if(e.shiftKey){
-   document.execCommand('insertLineBreak',false,null);
-   rememberEditorSelection();scheduleAutoSave();return;
- }
- const row=text.closest('.check-row'),next=makeChecklistRow();
- row.insertAdjacentElement('afterend',next);
- focusChecklistText(next.querySelector('.check-text'));scheduleAutoSave();
-});
 function insertImageFile(file){
  if(!file)return;
  if(!file.type.startsWith('image/')){toast('Это не изображение');return}

@@ -49,16 +49,18 @@ function plainTextFromEditor(){
 }
 function rememberEditorSelection(){
  const sel=window.getSelection();
- if(sel && sel.rangeCount && $('noteEditor').contains(sel.anchorNode)){
+ if(sel && sel.rangeCount && $('noteEditor').contains(sel.anchorNode) && $('noteEditor').contains(sel.focusNode)){
    savedEditorRange=sel.getRangeAt(0).cloneRange();
  }
 }
 function restoreEditorSelection(){
  const sel=window.getSelection();
- $('noteEditor').focus();
- if(savedEditorRange){
-   sel.removeAllRanges();
-   sel.addRange(savedEditorRange);
+ const host=$('noteEditor'),range=savedEditorRange?.cloneRange();
+ if(document.activeElement!==host)host.focus({preventScroll:true});
+ if(range && host.contains(range.commonAncestorContainer)){
+   const active=sel.rangeCount?sel.getRangeAt(0):null;
+   if(active&&active.startContainer===range.startContainer&&active.startOffset===range.startOffset&&active.endContainer===range.endContainer&&active.endOffset===range.endOffset)return;
+   sel.removeAllRanges();sel.addRange(range);
  }
 }
 function renderAttachments(){

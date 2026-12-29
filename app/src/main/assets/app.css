@@ -558,8 +558,9 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 @media(max-height:430px){#paperStats{display:none}#paperTop button{height:34px}#noteModal #paperRow button{height:36px}.manuscript{padding-top:6px}}
 
 #noteModal #paperDates{max-width:205px;margin:4px 14px 6px;line-height:1.6}
-#noteModal.dark #noteEditor [style*="background-color"]:not([style*="transparent"]){color:#232428}
-#noteModal.dark #noteEditor [style*="background-color"]:not([style*="transparent"]) font{color:#232428}
+#noteModal.dark #noteEditor :not(font[color])[style*="background-color"]:not([style*="transparent"]){color:#232428}
+#noteModal.dark #noteEditor font[color] [style*="background-color"]:not([style*="transparent"]){color:inherit}
+
 #noteModal #noteEditor .check-row{color:inherit}
 #noteModal.reading #noteEditor img{pointer-events:none}
 #noteModal #noteEditor img{max-width:100%;height:auto}
@@ -567,3 +568,37 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 #noteModal #paperDates{white-space:pre-line}
 #noteModal.reading #noteTitle,#noteModal:not(.reading) #readingTitle{display:none}
 #readingTitle{font:600 clamp(26px,7vw,34px)/1.28 system-ui;letter-spacing:-.035em;overflow-wrap:anywhere}
+
+#noteModal #paperPanels{max-height:min(164px,36vh)}
+#noteModal #paperPanels>[data-tray]:not([data-tray=add]){display:block;padding:3px 0}
+#paperPanels .formatRow,.historyRow{display:flex;align-items:center;gap:3px;font-size:13px}
+#noteModal #paperPanels .formatRow button{min-height:39px;min-width:0;white-space:nowrap}
+#paperPanels :is(select,input){width:92px;min-width:0;padding:6px;border-radius:8px;color:var(--text);background:var(--hover);border:0;font-size:14px}
+#paperPanels .formatRow label{margin:0 6px}
+#paperPanels input[type=color]{width:36px;height:34px;padding:2px}
+#noteModal #paperPanels [data-history]{font-size:22px}
+#noteModal [data-history]:disabled{opacity:.35}
+#noteModal #paperPanels .paletteTabs button{font-size:12px}
+#noteModal #paperPanels .swatches{justify-content:space-evenly;gap:0;min-height:39px}
+#noteModal #paperPanels .swatches button{max-width:45px}
+#noteModal #paperPanels .swatches .dot{width:25px;height:25px}
+#noteModal #paperPanels .swatches [aria-pressed=true]{background:transparent}
+#noteModal .swatches small{color:var(--sub);font-size:12px}
+#noteModal #paperPanels .paletteEdit button{font-size:13px}
+#noteModal #paperPanels .paletteEdit .favorite{font-size:21px;max-width:46px}
+#noteModal #paperMenu .historyRow button{justify-content:center;font-size:14px;padding:0 10px}
+#noteModal #noteEditor h1{font-size:1.55em}
+#noteEditor font[size="1"]{font-size:12px}
+#noteEditor font[size="2"]{font-size:15px}
+#noteEditor font[size="3"]{font-size:18px}
+#noteEditor font[size="4"]{font-size:21px}
+#noteEditor font[size="5"]{font-size:24px}
+#noteEditor font[size="6"]{font-size:30px}
+#noteEditor font[size="7"]{font-size:36px}
+
+@media(max-height:370px){#noteModal #paperPanels .formatRow button{min-height:33px}}
+#noteModal #paperPanels .swatches{overflow-x:auto;justify-content:safe center}
+#noteModal #paperPanels .swatches button{min-width:36px}
+#noteModal #paperPanels .swatches button:last-child{position:sticky;right:0;background:var(--paper)}
+#noteModal #paperPanels button[aria-pressed=true]{background:var(--hover)}
+#noteModal #paperPanels .swatches button[aria-pressed=true]{background:none}

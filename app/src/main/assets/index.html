@@ -140,6 +140,7 @@
  </div>
  <div id="paperMenu" hidden>
   <div id="paperDates"></div>
+  <div class="historyRow"><button data-history="undo">↶ Отмена</button><button data-history="redo">↷ Повтор</button></div>
   <button id="noteColorBtn">Цвет заметки</button><button id="paperTheme">Тема</button>
   <button id="moveNote">Переместить</button><button id="saveNote">Сохранить и закрыть</button>
   <button id="deleteNote">В корзину</button>
@@ -171,8 +172,14 @@
    </div>
    <div id="paperPanels" hidden>
     <div data-tray="ink" hidden></div><div data-tray="marker" hidden></div>
-    <div data-tray="styles" hidden><button data-style="p">Текст</button><button data-style="h2"><b>Глава</b></button><button data-style="h3">Подзаголовок</button></div>
-    <div data-tray="lists" hidden><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Номера</button><button id="checklistBtn">☑ Задачи</button></div>
+    <div data-tray="styles" hidden>
+     <div class="formatRow"><button data-history="undo" aria-label="Отменить">↶</button><button data-history="redo" aria-label="Повторить">↷</button><button data-cmd="strikeThrough" aria-label="Зачёркивание"><s>abc</s></button><button data-style="p">Текст</button><button data-style="h1">H1</button><button data-style="h2">H2</button><button data-style="h3">H3</button></div>
+     <div class="formatRow"><select id="typeSize" aria-label="Размер шрифта"><option value="">Размер</option><option value="1">12 px</option><option value="2">15 px</option><option value="3">18 px</option><option value="4">21 px</option><option value="5">24 px</option><option value="6">30 px</option><option value="7">36 px</option></select><button data-cmd="justifyLeft" aria-label="По левому краю"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M2 8h10M2 13h16M2 18h10"/></svg></button><button data-cmd="justifyCenter" aria-label="По центру"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M5 8h10M2 13h16M5 18h10"/></svg></button><button data-cmd="justifyRight" aria-label="По правому краю"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M8 8h10M2 13h16M8 18h10"/></svg></button><button data-cmd="justifyFull" aria-label="По ширине"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M2 8h16M2 13h16M2 18h16"/></svg></button></div>
+    </div>
+    <div data-tray="lists" hidden>
+     <div class="formatRow"><button data-cmd="insertUnorderedList">• Список</button><button id="numberList">1. Номера</button><button id="checklistBtn">☑ Задачи</button></div>
+     <div class="formatRow"><label for="startAt">Начать с</label><input type="number" inputmode="numeric" step="1" id="startAt" value="1"><button id="setStart">Применить</button></div>
+    </div>
     <div data-tray="add" hidden><button id="imageBtn">Фото</button><button id="attachBtn">Файл</button><button id="addDivider">Разделитель</button></div>
    </div>
   </div>
@@ -263,7 +270,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.74';
+ let version='0.2.75';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -304,6 +311,7 @@ const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setT
 <script src="editor.js"></script>
 <script src="formatting.js"></script>
 <script src="paper.js"></script>
+<script src="text-tools.js"></script>
 <script>
 let moveTarget=null;
 function openMoveDialog(type,id){
