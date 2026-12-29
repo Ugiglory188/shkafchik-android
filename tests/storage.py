@@ -39,6 +39,33 @@ with sync_playwright() as pw:
         occurs('2024-02-29','yearly','2028-02-29');
     }""")
     print("PASS calendar dates, DST and recurrences")
+    # Separate profile so the fake Android bridge cannot affect storage fixtures.
+    probe = browser.new_page()
+    serve_app(probe, page_file)
+    probe.add_init_script("""window.AndroidAPI = {
+      syncReminders: json => { window.schedule = JSON.parse(json); }
+    }""")
+    probe.goto("http://localhost/index.html")
+    probe.wait_for_function("storageReady && location.hash==='#app'")
+    probe.evaluate("""() => {
+      $('calendarNav').click();
+      $('addCalendarEvent').click();
+      $('eventTitle').value='Встреча';
+      $('eventDate').value='2096-02-29';
+      $('eventTime').value='17:35';
+      $('eventRepeat').value='weekly';
+      $('saveEvent').click();
+    }""")
+    probe.wait_for_function("window.schedule?.[0]?.repeat==='weekly'")
+    assert probe.evaluate("openReminderEvent(schedule[0].id)")
+    probe.wait_for_function("editingCalendarEvent===schedule[0].id")
+    assert probe.evaluate("""$('eventTitle').value==='Встреча' &&
+        $('eventDate').value==='2096-02-29' && $('eventTime').value==='17:35'""")
+    probe.on("dialog", lambda dialog: dialog.accept())
+    probe.evaluate("$('deleteEvent').click()")
+    probe.wait_for_function("schedule.length===0")
+    probe.close()
+    print("PASS calendar, schedule sync and reminder navigation")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
     assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
     assert js("""async()=>{
