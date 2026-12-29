@@ -181,6 +181,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> setReadingMode(enabled));
         }
 
+        @JavascriptInterface public boolean isNightMode() {
+            int mode = getResources().getConfiguration().uiMode;
+            return (mode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+
         @JavascriptInterface public String getAppVersion() {
             try {
                 android.content.pm.PackageInfo info =

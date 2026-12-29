@@ -1,7 +1,26 @@
+// Android consumes system insets outside the WebView. Measure the remaining controls.
+const homeBar=document.querySelector('.bottom');
+function measureHomeControls(){
+ const root=document.documentElement.style;
+ root.setProperty('--home-bar',homeBar.offsetHeight+'px');
+}
+const homeControlsObserver=new ResizeObserver(measureHomeControls);
+homeControlsObserver.observe(homeBar);
+measureHomeControls();
+
+function cardPreview(n){
+ const text=(n.body||'').trim();
+ if(text)return text;
+ if(n.attachments?.length)return n.attachments[0].name||'Вложение';
+ if(/<img\b/i.test(n.bodyHtml||''))return 'Фотография';
+ if(/<table\b/i.test(n.bodyHtml||''))return 'Таблица';
+ return n.title?.trim()?'':'Пустая заметка';
+}
 function render(){
  abortHomeGesture?.();
  renderBreadcrumb();
  const {q,folders,notes}=filterHomeEntries();
+ $('folderGrid').classList.toggle('search-results',!!q);
  const foldersHeading=$('foldersHeading').parentElement;
  const notesHeading=$('notesHeading').parentElement;
  $('foldersHeading').textContent=q?'Найденные папки':'Папки и фотографии';
@@ -26,7 +45,7 @@ function render(){
    const f=folderById.get(item.id);if(!f)return '';
    const path=q?folderPath(f.id).map(x=>x.name):[];
    const location=path.length>1?'Главная › '+path.slice(0,-1).map(esc).join(' › '):'Главная';
-   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta">${folderCounts.get(f.id)||0} папок · ${noteCounts.get(f.id)||0} заметок</div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
+   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta"><span aria-label="Папок: ${folderCounts.get(f.id)||0}">${serviceIcon('folder')}${folderCounts.get(f.id)||0}</span><span aria-label="Заметок: ${noteCounts.get(f.id)||0}">${serviceIcon('note')}${noteCounts.get(f.id)||0}</span></div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
  }).join('');
  if(!q&&!allMode)applyHomePositions();
  observePhotos(photoById);
@@ -35,7 +54,7 @@ function render(){
  $('notesList').innerHTML=notes.map(n=>{
    const path=q?folderPath(n.folderId).map(x=>x.name):[];
    const location=path.length?'Главная › '+path.map(esc).join(' › '):'Главная';
-   return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="background-color:${softNoteColor(n.color)}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc(n.title||'Без названия')}</span><span class="note-preview">${esc(n.body||'Пустая заметка')}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
+   return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="--note-tint:${softNoteColor(n.color)};--note-color:${n.color}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc((n.title||'').trim()||'Без названия')}</span><span class="note-preview">${esc(cardPreview(n))}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
  }).join('');
  const showFolders=folders.length>0||photos.length>0;
  const showNotes=notes.length>0;
@@ -54,7 +73,7 @@ function render(){
   el.addEventListener('touchmove',()=>{moved=true;cancelHold()},{passive:true});
   ['touchend','touchcancel'].forEach(ev=>el.addEventListener(ev,cancelHold,{passive:true}));
   el.addEventListener('contextmenu',e=>{e.preventDefault();if(!layoutEditing){didHold=true;folderMenu(el.dataset.folder)}});
-  el.addEventListener('click',e=>{if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}if(layoutEditing||moved){moved=false;return}currentFolder=el.dataset.folder;allMode=false;render();pushNavigation()});
+  el.addEventListener('click',e=>{if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}if(layoutEditing||moved){moved=false;return}openHomeFolder(el.dataset.folder)});
  });
  // Photo actions are opened only by long-press on the photo tile.
  // No separate three-dot control is rendered or bound.
@@ -95,7 +114,7 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutCancelButton').hidden=!layoutEditing;
  $('layoutEditToggle').textContent=layoutEditing?'Готово':'Изменить';
  $('layoutEditToggle').title=layoutEditing?'Перетащи папки и фотографии, затем нажми «Готово»':'Изменить расположение папок и фотографий';
- $('layoutModeButton').textContent=layoutEditing?'✓':'↔';
+ $('layoutModeButton').innerHTML=serviceIcon(layoutEditing?'done':'move');
  $('layoutModeButton').setAttribute('aria-label',layoutEditing?'Готово':'Изменить расположение');
  $('layoutModeButton').title=layoutEditing?'Завершить изменение расположения':'Изменить расположение';
  $('layoutModeButton').classList.toggle('active',layoutEditing);
@@ -137,6 +156,9 @@ function bindNoteList(list){
 bindNoteList($('notesList'));
 
 const servicePaths={
+ done:'M4 12l5 5L20 6',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+ settings:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  folder:'M3 6h7l2 2h9v12H3z M3 11h18',
  note:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
  photo:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M16 8h.1',
@@ -154,6 +176,8 @@ const servicePaths={
 function serviceIcon(name){
  return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${servicePaths[name]}"/></svg>`;
 }
+$('searchToggle').innerHTML=serviceIcon('search');
+$('settingsBtn').innerHTML=serviceIcon('settings');
 function workspaceList(id,items,run){
  const list=$(id);
  list.replaceChildren();

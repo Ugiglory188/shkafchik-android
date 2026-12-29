@@ -8,6 +8,7 @@ window.addEventListener('popstate',async e=>{
   history.replaceState({shkafchik:navSnapshot()},'','#app');
   return;
  }
+ const previousFolder=currentFolder;
  const st=e.state?.shkafchik;
  if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
   if(dismissPaperControls()||!await flushEditor()){
@@ -27,6 +28,7 @@ window.addEventListener('popstate',async e=>{
   else currentFolder=null;
   allMode=false;setBottomTab('home');render();
  }
+ if(previousFolder!==currentFolder)window.scrollTo(0,st?.folderScroll||0);
  restoringNavigation=false;
 });
 // All dimmed modal overlays close when tapping outside their dialog.
@@ -37,6 +39,7 @@ document.querySelectorAll('.modal-wrap').forEach(overlay=>{
 });
 
 function setBottomTab(tab){
+ document.body.classList.toggle('home-active',tab==='home');
  const music=tab==='music',calendar=tab==='calendar';
  $('musicScreen').classList.toggle('visible',music);
  $('calendarScreen').classList.toggle('visible',calendar);
@@ -50,17 +53,36 @@ $('homeNav').onclick=()=>{setBottomTab('home');allMode=false;currentFolder=null;
 $('musicNav').onclick=()=>{setBottomTab('music');pushNavigation()};
 
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>requestClose(b.dataset.close));
+function openHomeFolder(id){
+ if(id===currentFolder&&!allMode)return;
+ // Save the parent offset before the shorter child grid can clamp it.
+ history.replaceState({shkafchik:{...navSnapshot(),folderScroll:window.scrollY}},'','#app');
+ currentFolder=id;allMode=false;
+ pushNavigation();
+ render();
+ window.scrollTo(0,0);
+}
 function renderBreadcrumb(){
- let p=folderPath(currentFolder);
- let html=`<button class="crumb ${!currentFolder?'current':''}" data-go="root">Главная</button>`;
- p.forEach((f,i)=>html+=`<span>›</span><button class="crumb ${i===p.length-1?'current':''}" data-go="${f.id}">${esc(f.name)}</button>`);
- $('breadcrumb').innerHTML=html;
- $('breadcrumb').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{currentFolder=b.dataset.go==='root'?null:b.dataset.go;allMode=false;render();pushNavigation()});
- const banner=$('locationBanner');
- const active=p[p.length-1];
- if(active && !allMode){
-   banner.classList.remove('hidden');
-   banner.style.setProperty('--folder-accent',active.color);
-   banner.innerHTML=`<div class="folder-view-label">СЕЙЧАС ОТКРЫТА ПАПКА</div><div class="location-title"><span class="location-icon" style="background:${active.color}22;color:${active.color}">${active.icon}</span><span>${esc(active.name)}</span></div><div class="location-caption">Содержимое этой папки</div>`;
- } else { banner.classList.add('hidden'); banner.innerHTML=''; }
+ const path=folderPath(currentFolder);
+ const root=document.createElement('button');
+ root.className='crumb'+(currentFolder?'':' current');
+ root.textContent='Главная';root.dataset.go='root';
+ root.onclick=()=>openHomeFolder(null);
+ const trail=$('breadcrumb');
+ trail.replaceChildren(root);
+ for(const folder of path){
+  const crumb=document.createElement('button');
+  crumb.className='crumb';crumb.dataset.go=folder.id;
+  crumb.onclick=()=>openHomeFolder(folder.id);
+  if(folder.id===currentFolder){
+   crumb.classList.add('current');
+   const icon=document.createElement('span');
+   icon.className='location-icon';
+   icon.style.background=folder.color+'22';icon.style.color=folder.color;
+   icon.textContent=folder.icon;crumb.append(icon);
+  }
+  const label=document.createElement('span');
+  label.textContent=folder.name;crumb.append(label);
+  trail.append('›',crumb);
+ }
 }
