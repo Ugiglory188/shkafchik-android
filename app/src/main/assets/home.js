@@ -135,6 +135,47 @@ function bindNoteList(list){
 }
 bindNoteList($('notesList'));
 
+const servicePaths={
+ folder:'M3 6h7l2 2h9v12H3z M3 11h18',
+ note:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
+ photo:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M16 8h.1',
+ edit:'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4',
+ move:'M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4',
+ color:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z M9 15q0 3 3 3',
+ resize:'M4 10V4h6 M4 4l16 16 M14 20h6v-6',
+ replace:'M4 8h16l-4-4 M20 16H4l4 4',
+ delete:'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
+ bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4',
+ time:'M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2',
+ down:'M12 3v13 M7 11l5 5 5-5 M4 20h16',
+ up:'M12 16V3 M7 8l5-5 5 5 M4 20h16'
+};
+function serviceIcon(name){
+ return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${servicePaths[name]}"/></svg>`;
+}
+function workspaceList(id,items,run){
+ const list=$(id);
+ list.replaceChildren();
+ for(const [key,title,hint] of items){
+  const button=document.createElement('button');
+  button.className='workspace-row';
+  button.dataset.objectAction=key;
+  if(run)button.onclick=()=>run(key);
+  else button.id='create'+key[0].toUpperCase()+key.slice(1)+'Choice';
+  button.innerHTML=serviceIcon(key)+`<span><b>${title}</b>${hint?'<small>'+hint+'</small>':''}</span>`;
+  list.append(button);
+ }
+}
+workspaceList('creationList',[
+ ['folder','Создать папку','Для заметок и других папок'],
+ ['note','Создать заметку','Записать мысль или важную информацию'],
+ ['photo','Добавить фотографию','Добавить снимок из галереи']
+]);
+for(const [id,key] of Object.entries({exactAlarmBtn:'time',notificationSettingsBtn:'bell',testNotificationBtn:'bell',openTrashSettings:'delete',exportBackupBtn:'down',importBackupBtn:'up'})){
+ $(id).firstElementChild.innerHTML=serviceIcon(key);
+}
+$('deleteNoteConfirmModal').querySelector('.delete-confirm-symbol').innerHTML=serviceIcon('delete');
+
 function showCreateChoices(){openModal('createChoiceModal')}
 
 $('createFolderChoice').onclick=()=>{closeModal('createChoiceModal');editFolder()};
@@ -380,47 +421,54 @@ let objectActionType=null,objectActionId=null;
 function openObjectActions(type,id){
  if(layoutEditing)return;
  objectActionType=type;objectActionId=id;
- const isPhoto=type==='photo';
- const item=isPhoto?db.photos.find(x=>x.id===id):db.notes.find(x=>x.id===id);
+ const folder=type==='folder',photo=type==='photo';
+ const item=(folder?db.folders:photo?db.photos:db.notes).find(x=>x.id===id);
  if(!item)return;
- const linked=isPhoto?db.notes.find(n=>n.id===item.noteId):item;
- const iconEl=$('objectActionIcon');
- iconEl.style.background=isPhoto?'#e9eef7':'#edf1e9';
- iconEl.style.color='#555';
- if(isPhoto){iconEl.innerHTML='';const thumb=document.createElement('img');displayPhoto(thumb,item);thumb.alt='';iconEl.appendChild(thumb)}
- else iconEl.textContent='📝';
- $('objectActionName').textContent=isPhoto?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
- $('objectActionCaption').textContent=isPhoto?'Действия с фотографией':'Действия с заметкой';
- const actions=isPhoto?[
-  ['✏️','Редактировать заметку','Открыть связанную заметку','edit'],
-  ['🔀','Переместить','Изменить расположение','move'],
-  ['▧','Изменить размер','Выбрать размер фотографии','resize'],
-  ['🗑️','Фото и заметку в корзину','Восстановить можно в течение 30 дней','delete']
- ]:[
-  ['✏️','Редактировать заметку','Изменить содержимое','edit'],
-  ['🔀','Переместить','Выбрать папку','move'],
-  ['🎨','Изменить цвет','Выбрать цвет заметки','color'],
-  ['🗑️','Удалить','Переместить заметку в корзину','delete']
+ const linked=photo&&db.notes.find(n=>n.id===item.noteId);
+ const icon=$('objectActionIcon');
+ icon.style.background=folder?item.color+'22':'var(--line)';
+ if(photo){
+  const thumb=document.createElement('img');thumb.alt='';displayPhoto(thumb,item);icon.replaceChildren(thumb);
+ }else if(folder)icon.textContent=item.icon;
+ else icon.innerHTML=serviceIcon('note');
+ $('objectActionName').textContent=folder?item.name:photo?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
+ $('objectActionCaption').textContent=folder?'Папка':photo?'Фотография':'Заметка';
+ const actions=[
+  ['edit','Редактировать',photo?'Открыть связанную заметку':''],
+  ['move','Переместить',photo?'Изменить расположение':'Выбрать папку'],
+  photo?['resize','Размер']:['color',folder?'Цвет и иконка':'Цвет']
  ];
- $('objectActionList').innerHTML=actions.map(([icon,title,sub,action])=>`<button class="folder-action-option ${action==='delete'?'folder-action-delete':''}" data-object-action="${action}"><span class="folder-action-emoji">${icon}</span><span><b>${title}</b><small>${sub}</small></span><span class="folder-action-arrow">›</span></button>`).join('');
- $('objectActionList').querySelectorAll('[data-object-action]').forEach(b=>b.onclick=()=>runObjectAction(b.dataset.objectAction));
- openModal('objectActionsModal');
+ if(photo)actions.push(['replace','Заменить']);
+ actions.push(['delete','Удалить',photo?'Фото и заметку в корзину':'']);
+ workspaceList('objectActionList',actions,runObjectAction);
+ applyLanguage();openModal('objectActionsModal');
 }
 function runObjectAction(action){
  const type=objectActionType,id=objectActionId;
  const photo=type==='photo'?db.photos.find(p=>p.id===id):null;
  const note=type==='note'?db.notes.find(n=>n.id===id):(photo?db.notes.find(n=>n.id===photo.noteId):null);
  closeModal('objectActionsModal');
+ if(type==='folder'){
+  if(action==='move')openMoveDialog(type,id);
+  if(action==='delete'){editingFolder=id;openModal('confirmModal')}
+  if(action==='edit'||action==='color'){
+   editFolder(id);
+   if(action==='color')$('iconTabs').scrollIntoView({block:'nearest'});
+  }
+  return;
+ }
  if(!note&&!photo)return;
+ if(action==='replace'){photoReplaceTarget=id;$('homePhotoInput').value='';$('homePhotoInput').click();return}
  if(action==='edit'){if(note)viewNote(note.id);return}
  if(action==='move'){
   if(type==='note'){openMoveDialog('note',id);return}
   if(photo){activePhotoId=id;currentFolder=photo.parentId??null;layoutEditing=true;render();toast('Перемести фотографию пальцем по сетке и нажми «Готово»')}return;
  }
- if(action==='color'&&note){editNote(note.id);openNoteColorPicker('note',note.color||'#B7DDBB');return}
+ if(action==='color'&&note){openNoteColorPicker('workspaceNote',note.color||'#B7DDBB');return}
  if(action==='resize'&&photo){openPhotoActions(id);return}
  if(action==='delete'){
   if(type==='note'){confirmNoteRemoval(id);return}
+  if(note)return confirmNoteRemoval(note.id);
   if(photo)return trashPhoto(photo.id);
  }
 }

@@ -50,7 +50,6 @@ body.home-layout-dragging{overflow:hidden;touch-action:none;-webkit-user-select:
 .photo-size-options{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}
 .photo-size-option{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 4px;font-size:11px;color:var(--ink)}
 .photo-size-option.selected{border:2px solid #399b68;background:#edf7ef;padding:9px 3px}
-.photo-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .photo-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px}
 .photo-lightbox.show{display:flex}.photo-lightbox img{max-width:100%;max-height:85dvh;object-fit:contain;border-radius:8px}.photo-lightbox button{position:absolute;top:calc(18px + env(safe-area-inset-top));right:18px;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:42px;height:42px;font-size:24px}
 .empty{border:1px dashed #d8d8d4;border-radius:16px;padding:23px 14px;text-align:center;color:var(--muted);font-size:13px}
@@ -175,12 +174,6 @@ header .brand h1,header .sub{overflow:hidden;text-overflow:ellipsis;white-space:
 header>.row{flex:0 0 auto;margin-left:auto;gap:8px!important}
 .icon-btn{flex:0 0 42px;width:42px;height:42px}
 .folder-grid,.notes,.section-head,.breadcrumb,.location-banner{width:100%;min-width:0}
-.create-options{display:grid;gap:9px}
-.create-option{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:15px;background:#fbfbfa;color:var(--ink)}
-.create-option-icon{width:42px;height:42px;border-radius:12px;background:#efefec;display:grid;place-items:center;font-size:23px;flex:0 0 42px}
-.create-option b{display:block;font-size:15px}
-.create-option small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
-.create-arrow{margin-left:auto;font-size:25px;color:#999}
 
 .settings-section{display:grid;gap:9px}
 .settings-title{font-size:14px;font-weight:700}
@@ -209,14 +202,6 @@ header>.row{flex:0 0 auto;margin-left:auto;gap:8px!important}
 .folder-action-symbol{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:27px;flex:0 0 auto}
 .folder-action-head h3{margin:0 0 4px;font-size:18px}
 .folder-action-caption{font-size:12px;color:var(--muted)}
-.folder-action-list{display:grid;gap:7px}
-.folder-action-option{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);color:var(--ink);text-align:left}
-.folder-action-emoji{width:34px;height:34px;border-radius:11px;background:var(--line);display:grid;place-items:center;font-size:19px;flex:0 0 auto}
-.folder-action-option b{display:block;font-size:13px;font-weight:650}
-.folder-action-option small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
-.folder-action-arrow{margin-left:auto;color:var(--muted);font-size:22px}
-.folder-action-delete .folder-action-emoji{background:#fff0ee;color:#a33}
-.folder-action-delete b{color:#a33}
 .trash-icon-btn,.move-icon-btn{box-sizing:border-box;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:12px;display:grid;place-items:center;font-size:21px;line-height:1}
 .trash-icon-btn{background:#f8eeee;color:#a45d5d;font-size:20px}
 .trash-icon-btn:active{background:#f0dddd}
@@ -375,42 +360,10 @@ button, a, [role="button"], .move-destination-option, .calendar-event, .time-whe
 .notes-section-head{margin-top:24px}
 .home-section-head h2{font-size:16px;letter-spacing:-.015em}.layout-heading-done{border:0;border-radius:11px;padding:8px 16px;background:#262626;color:#fff;font-size:13px;font-weight:650;box-shadow:0 2px 7px rgba(0,0,0,.1)}.layout-heading-done:active{transform:scale(.97)}
 .home-toolbar{display:none!important}
-.create-options{gap:8px}
-.create-option{min-height:66px;padding:11px 13px;border:1px solid #e9e9e6;border-radius:17px;background:#fff;transition:background .15s,border-color .15s,transform .15s}
-.create-option:active{background:#f6f6f3;transform:scale(.99)}
-.create-option-icon{width:48px;height:48px;border-radius:15px;background:#f2f2ef;color:inherit;font-size:25px}
-.create-folder-icon{background:#edf2ed;color:inherit}
-.create-note-icon{background:#f3eff7;color:inherit}
-.create-photo-icon{background:#edf2f5;color:inherit}
-.create-layout-icon{background:#f1f1ee;color:inherit}
-.create-option b{font-size:14px;font-weight:680;letter-spacing:-.01em}
-.create-option small{font-size:11px;line-height:1.35;margin-top:3px}
-.create-arrow{font-size:24px;color:#aaa;font-weight:300}
-.create-sheet-divider{height:1px;background:#eeeeeb;margin:5px 4px}
-.create-layout-option{background:#fafaf8}
-#folderActionsModal .modal,#viewModal .modal,#photoActionsModal .modal{border-radius:26px;padding:22px 20px 18px;box-shadow:0 18px 55px rgba(0,0,0,.16)}
-#folderActionsModal .folder-action-head{gap:14px;margin-bottom:18px}
-#folderActionsModal .folder-action-symbol{width:56px;height:56px;border-radius:18px}
-#folderActionsModal .folder-action-head h3{font-size:18px;letter-spacing:-.025em}
-#folderActionsModal .folder-action-option{min-height:68px;padding:11px 13px;border-radius:17px;gap:13px}
-#folderActionsModal .folder-action-emoji{width:40px;height:40px;border-radius:13px}
-#folderActionsModal .folder-action-option b{font-size:13px}
-#folderActionsModal .folder-action-option small{font-size:11px}
-#folderActionsModal .actions{margin-top:17px}
-#folderActionsModal .modal{padding:12px 18px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 18px 18px;animation:folderSheetIn 190ms ease-out}
-#folderActionsModal .sheet-handle{width:38px;height:4px;border-radius:9px;background:#d7d7d3;margin:0 auto 18px}
-#folderActionsModal .folder-action-caption{font-size:12px;color:var(--muted);margin-top:3px}
-#folderActionsModal .folder-action-option{width:100%;display:flex;align-items:center;text-align:left;border:0;background:#f7f7f5;color:var(--ink);margin:8px 0}
-#folderActionsModal .folder-action-option.folder-action-delete{color:#c44747;background:#fff3f2}
-#objectActionsModal .modal{border-radius:24px 24px 18px 18px;padding:12px 18px calc(18px + env(safe-area-inset-bottom));animation:folderSheetIn 190ms ease-out;box-shadow:0 18px 55px rgba(0,0,0,.16)}
+#viewModal .modal{border-radius:26px;padding:22px 20px 18px;box-shadow:0 18px 55px rgba(0,0,0,.16)}
 #objectActionsModal .folder-action-head{gap:12px;margin-bottom:6px}
 #objectActionsModal .folder-action-symbol{width:56px;height:56px;border-radius:18px;overflow:hidden}#objectActionsModal .folder-action-symbol img{width:100%;height:100%;object-fit:cover;display:block}
 #objectActionsModal .folder-action-head h3{font-size:18px;letter-spacing:-.025em}
-#objectActionsModal .folder-action-option{min-height:56px;padding:7px 12px;border-radius:15px;gap:11px;width:100%;display:flex;align-items:center;text-align:left;border:0;background:#f7f7f5;color:var(--ink);margin:2px 0}
-#objectActionsModal .folder-action-emoji{width:40px;height:40px;border-radius:13px}
-#objectActionsModal .folder-action-option b{font-size:13px}
-#objectActionsModal .folder-action-option small{font-size:11px}
-#objectActionsModal .folder-action-option.folder-action-delete{color:#c44747;background:#fff3f2}
 #objectActionsModal .sheet-handle{width:38px;height:4px;border-radius:9px;background:#d7d7d3;margin:0 auto 12px}
 #objectActionsModal .folder-action-caption{font-size:12px;color:var(--muted);margin-top:3px}
 @keyframes folderSheetIn{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
@@ -424,7 +377,6 @@ button, a, [role="button"], .move-destination-option, .calendar-event, .time-whe
 #viewModal .back,#viewModal #viewTitle,#viewModal #viewAttachments,#viewModal #viewBottomSpace,#viewModal #viewDates,#viewModal .actions{flex:0 0 auto}
 #viewModal #viewBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 #photoActionsModal .photo-preview{border-radius:17px;background:#f3f3f0}
-#photoActionsModal .photo-edit-actions button{min-height:43px;border-radius:13px}
 
 
 .folder-menu{z-index:4;touch-action:manipulation}
@@ -436,11 +388,6 @@ button, a, [role="button"], .move-destination-option, .calendar-event, .time-whe
 .layout-done-bar button:active{transform:scale(.98);background:#444}
 
 
-.create-option-icon{font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
-
-/* 0.2.29 — consistent illustrated action icons */
-.folder-action-emoji{width:42px;height:42px;border-radius:14px;background:#f0f1ed;display:grid;place-items:center;font-size:22px;flex:0 0 42px}
-.folder-action-delete .folder-action-emoji{background:#fff0ee;color:inherit}
 .move-icon-btn,.trash-icon-btn{width:46px;height:46px;flex:0 0 46px;border-radius:14px;font-size:22px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
 .move-icon-btn{background:#edf2f7;color:inherit}
 .trash-icon-btn{background:#fff0ee;color:inherit}
@@ -504,3 +451,47 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 #viewModal #viewAttachments{display:grid;gap:6px;margin-top:14px}
 #viewModal #viewBottomSpace{height:112px;min-height:112px;flex:0 0 112px}
 #viewModal #viewBody img{max-width:100%;height:auto;object-fit:contain}
+
+/* Workspace sheets */
+.modal-wrap.workspace{
+ --muted:#63666c;--soft:#f3f4f5;--danger:#b32632;
+ display:flex;visibility:hidden;opacity:0;pointer-events:none;
+ background:rgba(10,14,20,.44);color:var(--ink);
+ transition:opacity .16s,visibility 0s .16s
+}
+.workspace.show{visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s}
+.workspace>.modal{
+ max-width:460px!important;border-radius:22px;padding:18px;
+ transform:translateY(16px);transition:transform .16s ease-out;animation:none
+}
+.workspace.show>.modal{transform:none}
+.workspace h3{font-size:18px;overflow-wrap:anywhere}
+.workspace .folder-action-head>div:last-child{min-width:0}
+.workspace-list{display:grid;gap:6px}
+.workspace .workspace-row,.workspace .settings-action{
+ display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:50px;
+ width:100%;text-align:left;border:0;border-radius:14px;background:var(--soft);color:var(--ink)
+}
+.workspace svg{flex:none;display:block}
+.workspace-row b,.workspace .settings-action b{display:block;font-size:14px;color:inherit}
+.workspace-row small,.workspace .settings-action small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.workspace-row:active{filter:brightness(.92)}
+.workspace-row[data-object-action=delete]{position:relative;margin-top:12px;color:var(--danger);background:transparent}
+.workspace-row[data-object-action=delete]::before{content:"";position:absolute;top:-9px;left:0;right:0;border-top:1px solid var(--line)}
+.workspace .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.workspace .actions button,.workspace .note-color-modal-actions button{min-height:44px;border-radius:13px;font-size:14px;padding:10px 14px}
+.workspace .secondary,.workspace .tab,.workspace .icon-choice,.workspace .move-current,
+.workspace .custom-color-trigger,.workspace .backup-status{background:var(--soft);color:var(--ink)}
+.workspace .primary,.workspace .tab.active{background:var(--ink);color:var(--surface)}
+.workspace .danger{background:var(--danger);color:var(--surface)}
+.workspace .icon-choice.selected,.workspace .photo-size-option.selected{border-color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px var(--ink)}
+.workspace .field input:not([type=range]),.workspace select{color:var(--ink);background:var(--surface);border-color:var(--line)}
+.workspace p,.workspace .field label,.workspace .settings-description{color:var(--muted)!important}
+@media(prefers-color-scheme:dark){
+ .modal-wrap.workspace{color-scheme:dark;--surface:#22252a;--soft:#30343b;--ink:#f6f7fa;--muted:#bdc4ce;--line:#484d56;--danger:#ff939b;background:rgba(0,0,0,.62)}
+ .workspace .settings-section,.workspace .note-color-control{background:var(--surface);color:var(--ink)}
+ .workspace .settings-title,.workspace .move-folder-name,.workspace .note-color-control label{color:var(--ink)}
+}
+@media(prefers-reduced-motion:reduce){
+ .modal-wrap.workspace,.workspace>.modal{transition:none}
+}

@@ -108,6 +108,7 @@ with sync_playwright() as pw:
       $('settingsBtn').click();
       $('languageSelect').value='en';
       $('languageSelect').dispatchEvent(new Event('change'));
+      $('applySettings').click();
       await save();
     }""")
     probe.reload()
@@ -272,7 +273,10 @@ with sync_playwright() as pw:
       db.notes[0].attachments=[{name:'a.txt',data:'data:text/plain;base64,QQ=='}];
       await save();
       openObjectActions('photo','p1');
-      return await runObjectAction('delete');
+      runObjectAction('delete');
+      if(!$('deleteNoteConfirmModal').classList.contains('show'))return false;
+      await $('confirmDeleteNote').onclick();
+      return !!db.photos[0].deletedAt;
     }""")
     page.reload()
     page.wait_for_function("location.hash==='#app'")
@@ -322,7 +326,8 @@ with sync_playwright() as pw:
     }""")
     assert js("""async()=>{
       activePhotoId='p1';
-      await $('removePhotoBtn').onclick();
+      openObjectActions('photo',activePhotoId);runObjectAction('delete');
+      await $('confirmDeleteNote').onclick();
       const stamp=Date.now()-29*86400000;
       db.photos[0].deletedAt=db.notes[0].deletedAt=db.trash.find(t=>t.type==='photo').deletedAt=stamp;
       await cleanupTrash();
