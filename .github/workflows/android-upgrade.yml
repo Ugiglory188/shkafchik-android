@@ -38,8 +38,17 @@ jobs:
           sudo chmod 666 /dev/kvm
           image="system-images;android-35;google_apis;x86_64"
           sdkmanager "emulator" "$image"
-          echo no | avdmanager create avd -n upgrade -k "$image" --force
-          "$ANDROID_HOME/emulator/emulator" -avd upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          device="$ANDROID_AVD_HOME/upgrade.avd"
+          echo no | avdmanager create avd -n upgrade -k "$image" --force -p "$device"
+          test -s "$device/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$device" > "$ANDROID_AVD_HOME/upgrade.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx upgrade
+          "$ANDROID_HOME/emulator/emulator" -avd upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          sleep 5
+          kill -0 "$emulator_pid" || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           trap 'adb emu kill || true' EXIT
           timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell input keyevent 82
