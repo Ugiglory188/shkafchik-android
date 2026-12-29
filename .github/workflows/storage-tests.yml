@@ -32,3 +32,5 @@ jobs:
         run: python tests/storage.py
       - name: Check touch placement, scrolling, cancellation and saved positions
         run: python tests/layout.py
+      - name: Check cards and navigation at four viewport sizes in both themes
+        run: python tests/cards.py

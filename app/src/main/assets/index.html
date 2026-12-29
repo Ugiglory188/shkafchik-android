@@ -7,14 +7,14 @@
 <title>Шкафчик</title>
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="home-active">
 <div class="app">
 <header>
- <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="sub">Всё важное — в одном месте</div><div class="header-version" id="appVersion">Версия приложения</div></div></div>
+ <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="header-version" id="appVersion">Версия приложения</div></div></div>
  <div class="row" style="gap:8px">
-  <button type="button" id="layoutModeButton" class="layout-mode-header-btn">↔ Изменить расположение</button>
-  <button class="icon-btn" id="searchToggle" aria-label="Поиск">⌕</button>
-  <button class="icon-btn" id="settingsBtn" aria-label="Настройки">⚙</button>
+  <button type="button" id="layoutModeButton" class="layout-mode-header-btn"></button>
+  <button class="icon-btn" id="searchToggle" aria-label="Поиск"></button>
+  <button class="icon-btn" id="settingsBtn" aria-label="Настройки"></button>
  </div>
 </header>
 <div class="search hidden" id="searchBar">
@@ -27,7 +27,6 @@
   </div>
  </div>
 </div>
-<div id="locationBanner" class="location-banner hidden"></div>
 <div class="breadcrumb" id="breadcrumb"></div>
 <div class="section-head home-section-head"><h2 id="foldersHeading">Папки и фотографии</h2><div class="layout-heading-actions"><button type="button" id="layoutCancelButton" class="layout-heading-cancel" hidden>Отмена</button><button type="button" id="layoutDoneButton" class="layout-heading-done" hidden>Готово</button></div></div>
 <div class="folder-grid" id="folderGrid"></div>
@@ -43,11 +42,11 @@
 <div class="notes" id="notesList"></div>
 
 </div>
-<button class="fab" id="fab">＋ Создать</button>
 <nav class="bottom">
  <button class="nav active" id="homeNav"><b class="launch-home-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 15.2 15.5 5l12 10.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.7 13.4v15.1h17.6V13.4M12 28.5v-8h6.8v8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="m3.5 15.2 4-3.4" stroke="#D66B65" stroke-width="2.5" stroke-linecap="round"/></svg></b>Главная</button>
  <button class="nav" id="musicNav"><b class="launch-music-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.8 20.4V7.1l12.1-2.5v16.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.8 10.4 25.9 7.9" stroke="#D66B65" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="9.4" cy="24.2" rx="4.2" ry="3.2" transform="rotate(-18 9.4 24.2)" stroke="currentColor" stroke-width="2.1"/><ellipse cx="21.7" cy="22.1" rx="4.2" ry="3.2" transform="rotate(-18 21.7 22.1)" stroke="currentColor" stroke-width="2.1"/><path d="M13.8 20.4c-1.3-.9-2.8-1.1-4.4-.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></b>Музыка</button>
  <button class="nav" id="calendarNav"><b class="launch-calendar-icon" id="calendarNavDate"><span id="calendarNavDay">7</span><small id="calendarNavMonth">НОЯ</small></b>Календарь</button>
+ <button class="fab" id="fab">＋ Создать</button>
 </nav>
 <div id="musicScreen" class="music-screen" aria-live="polite"><div class="music-placeholder">В разработке</div></div>
 <div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><div><h2 id="calendarMonth"></h2><small>Заметки и события</small></div><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
@@ -289,9 +288,15 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.80';
+ let version='0.2.81';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
+ const scheme=matchMedia('(prefers-color-scheme: dark)');
+ function updateScheme(){
+  document.documentElement.classList.toggle('home-dark',window.AndroidAPI?.isNightMode?.()??scheme.matches);
+ }
+ updateScheme();
+ scheme.addEventListener('change',updateScheme);
 })();
 const colors=['#D6A13B','#428AC4','#399B68','#8B69C7','#D27D69','#82909E','#D66A91','#54AFA5','#D69A65','#7B8794','#B4A0D8','#C4A484'];
 const iconGroups={

@@ -7,6 +7,8 @@ def serve_app(page, asset, html=None):
             if html is None:
                 return route.fulfill(path=asset)
             return route.fulfill(body=html, content_type="text/html; charset=utf-8")
+        if route.request.url == "http://localhost/brand-logo.png" and asset.with_name("brand-logo.png").exists():
+            return route.fulfill(path=asset.with_name("brand-logo.png"), content_type="image/png")
         for script in ("calendar-dates.js", "calendar.js", "reminders.js",
                        "photos.js", "folders.js", "home.js", "navigation.js",
                        "settings.js", "search.js", "editor.js", "formatting.js",
