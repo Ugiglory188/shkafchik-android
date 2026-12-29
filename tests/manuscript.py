@@ -14,6 +14,7 @@ with sync_playwright() as pw:
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.set_default_timeout(30000)
+        page.add_init_script("window.AndroidAPI={getAppVersion:()=> '0.2.78'}")
         serve_app(page,asset)
         page.goto("http://localhost/index.html")
         ready="storageReady && location.hash==='#app'"
@@ -72,6 +73,8 @@ with sync_playwright() as pw:
         wait("!editorDirty && db.notes[0].bodyHtml.includes('<i>')")
         js("caret(textHost.lastElementChild,true);$('paperScroll').scrollTop=$('paperScroll').scrollHeight")
         assert js("finishNote(false)")
+        # Simulate WebView losing buffered writes after a successful save.
+        js("localStorage.removeItem('shkafchik_db')")
         page.reload();wait(ready)
         js("viewNote(db.notes[0].id)")
         if guide:

@@ -17,6 +17,7 @@ const documentGuide=(()=>{
    position.path=path;position.offset=range.startOffset;
    position.text=range.startContainer.nodeType===3;
   }
+  if(durableAndroid)durablePut('editor:position',{id:editingNote,position}).catch(()=>{});
   try{localStorage.setItem('paper.position.'+editingNote,JSON.stringify(position))}catch{}
  }
  function later(){

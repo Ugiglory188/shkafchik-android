@@ -106,6 +106,33 @@ function writeMedia(idb,records,remove=[]){
   }catch(error){tx.abort();reject(error)}
  });
 }
+// Android WebView may buffer localStorage writes for several seconds. Keep
+// one durable commit alongside the media it references. Keep the old key for
+// upgrades. Never release previous media before the transaction completes.
+const durableAndroid=typeof window.AndroidAPI?.getAppVersion==='function';
+async function durablePut(id,value){
+ const idb=await openPhotoDB();
+ await new Promise((resolve,reject)=>{
+  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite',{durability:'strict'});
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||new Error('Запись прервана'));
+  tx.objectStore(PHOTO_STORE_NAME).put({id,value});
+ });
+}
+async function recoverAndroid(){
+ const idb=await openPhotoDB();
+ const read=id=>idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',id);
+ const saved=await read('editor:commit');
+ if(saved && saved.value!==localStorage.getItem('shkafchik_db')){
+  const recovered=JSON.parse(saved.value);
+  localStorage.setItem('shkafchik_db',saved.value);
+  db=recovered;
+ }
+ const last=(await read('editor:position'))?.value;
+ if(last&&db.notes.some(n=>n.id===last.id&&n.updatedAt===last.position.rev)){
+  try{localStorage.setItem('paper.position.'+last.id,JSON.stringify(last.position))}catch{}
+ }
+}
 async function commitSnapshot(snapshot){
  const next=new Map(), staged=[];
  const photos=snapshot.photos.map(({data,mediaKey,...photo})=>{
@@ -140,7 +167,16 @@ async function commitSnapshot(snapshot){
    const saved=await idbRequest(store,'get',record.id);
    if(saved?.data!==record.data)throw new Error('Ошибка проверки фотографии');
   }
+  const old=localStorage.getItem('shkafchik_db');
   localStorage.setItem('shkafchik_db',serialized);
+  if(durableAndroid){
+   try{await durablePut('editor:commit',serialized)}
+   catch(error){
+    if(old===null)localStorage.removeItem('shkafchik_db');
+    else localStorage.setItem('shkafchik_db',old);
+    throw error;
+   }
+  }
  }catch(error){
   if(idb)await writeMedia(idb,[],staged.map(p=>p.id)).catch(()=>{});
   throw error;
@@ -184,6 +220,7 @@ function releaseStoredPhotos(){
  }
 }
 async function initializePhotoStorage(){
+ if(durableAndroid)await recoverAndroid();
  const legacy=db.photos.some(p=>p.data)||db.notes.some(n=>
   n.attachments?.some(a=>a.data)||/data:image\//i.test(n.bodyHtml||''));
  await unpackNotes(db.notes);
