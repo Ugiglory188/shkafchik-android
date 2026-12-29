@@ -87,6 +87,27 @@ public final class UpgradeRunner extends Instrumentation {
             throw new AssertionError("Unexpected exported backup");
     }
 
+    private void checkOldRepeats() throws Exception {
+        Class<?> receiver = Class.forName("com.shkafchik.app.ReminderReceiver");
+        java.lang.reflect.Method next = receiver.getDeclaredMethod("nextReminder", JSONObject.class);
+        next.setAccessible(true);
+        for (String repeat : new String[]{"daily", "weekly", "monthly", "yearly", "none"}) {
+            JSONObject event = new JSONObject().put("date", "2000-02-29")
+                    .put("time", "09:00").put("repeat", repeat).put("reminder", 1440);
+            long alarm = (long) next.invoke(null, event);
+            if ("none".equals(repeat)) {
+                if (alarm != -1) throw new AssertionError("Past one-off event");
+                continue;
+            }
+            if (alarm <= System.currentTimeMillis()) throw new AssertionError(repeat);
+            java.util.Calendar occurrence = java.util.Calendar.getInstance();
+            occurrence.setTimeInMillis(alarm + 86400000L);
+            if ("yearly".equals(repeat) && (occurrence.get(java.util.Calendar.MONTH) != 1 ||
+                    occurrence.get(java.util.Calendar.DAY_OF_MONTH) != 29))
+                throw new AssertionError("Leap day");
+        }
+    }
+
     @Override public void onStart() {
         Bundle output = new Bundle();
         try {
@@ -163,7 +184,15 @@ public final class UpgradeRunner extends Instrumentation {
                     getTargetContext().getFileStreamPath("staged.flag").createNewFile();
                     SystemClock.sleep(120000);
                     throw new AssertionError("Expected external force-stop");
-                } else if (!"restart".equals(phase)) throw new AssertionError("Unknown phase");
+                } else if ("restart".equals(phase)) {
+                    checkOldRepeats();
+                    execute("editNote('n');$('noteTitle').value='Последняя правка';" +
+                            "$('noteTitle').dispatchEvent(new Event('input'));");
+                    await("$('noteModal').classList.contains('show') && editorDirty");
+                    runOnMainSync(activity::onBackPressed);
+                    await("!$('noteModal').classList.contains('show') && " +
+                          "JSON.parse(localStorage.shkafchik_db).notes[0].title==='Последняя правка'");
+                } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);
             output.putString("result", "PASS_" + phase);
