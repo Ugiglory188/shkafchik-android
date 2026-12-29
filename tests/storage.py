@@ -1,12 +1,13 @@
 """Run with Python, Playwright and Chromium. Uses a fresh profile and synthetic data."""
 import json
+import os
 import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 page_file = Path(__file__).resolve().parents[1] / "app/src/main/assets/index.html"
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN") or shutil.which("chromium"))
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
