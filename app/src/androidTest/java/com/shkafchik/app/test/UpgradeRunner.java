@@ -174,6 +174,7 @@ public final class UpgradeRunner extends Instrumentation {
                         $('noteTitle').value='Книга';
                         textHost.innerHTML=('<p>'+'слово '.repeat(19)+'маяк</p>').repeat(5000);
                         textHost.dispatchEvent(new Event('input'));
+                        $('paperScroll').scrollTop=$('paperScroll').scrollHeight;
                         """);
                     await("editingNote && !editorDirty && db.notes.some(n=>n.title==='Книга' && n.body.endsWith('маяк'))");
                     execute("""
@@ -182,6 +183,7 @@ public final class UpgradeRunner extends Instrumentation {
                         window.manuscriptClosed=await finishNote(false);
                         """);
                     await("window.manuscriptClosed===true");
+                    await("JSON.parse(localStorage.getItem('paper.position.'+db.notes.find(n=>n.title==='Книга').id))?.y>10000");
                     execute("""
                         const read=idbRequest;
                         idbRequest=async (...args)=>{
@@ -200,8 +202,11 @@ public final class UpgradeRunner extends Instrumentation {
                     throw new AssertionError("Expected external force-stop");
                 } else if ("restart".equals(phase)) {
                     execute("viewNote(db.notes.find(n=>n.title==='Книга').id)");
-                    await("textHost.children.length===5000 && $('paperScroll').scrollTop>10000");
+                    await("db.notes.some(n=>n.title==='Книга' && n.body.endsWith('маяк'))");
+                    await("textHost.children.length===5000");
                     await("plainTextFromEditor().split(/\\s+/).length===100000");
+                    await("JSON.parse(localStorage.getItem('paper.position.'+editingNote))?.y>10000");
+                    await("$('paperScroll').scrollTop>10000");
                     execute("window.bookRecovered=await finishNote(false)");
                     await("window.bookRecovered===true");
                     checkOldRepeats();
