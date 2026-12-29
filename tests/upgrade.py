@@ -133,4 +133,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=executable)
         run(browser, baseline(BASE, OLD_HASH, 1), "0.2.61", 2)
         run(browser, baseline(NEXT_BASE, NEXT_HASH, 2), "0.2.62", 3)
+        run(browser, baseline("db66f1fa3b489b0f220a99d38065e01be9e9aae4",
+                              "0578182797aa08ab45e1efe15faedc843bccca1fecdd8d64ce78f46f3cd87d83", 3),
+            "0.2.65", 3)
         browser.close()
