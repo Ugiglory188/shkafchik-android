@@ -64,6 +64,34 @@ with sync_playwright() as pw:
     probe.on("dialog", lambda dialog: dialog.accept())
     probe.evaluate("$('deleteEvent').click()")
     probe.wait_for_function("schedule.length===0")
+    probe.evaluate("""() => {
+      $('homeNav').click();
+      editFolder();
+      $('folderName').value='Архив';
+      $('saveFolder').click();
+      const key='folder:'+db.folders[0].id;
+      startLayoutEditing();
+      placeItem(key,3,2);
+      finishLayoutEditing();
+      startLayoutEditing();
+      placeItem(key,1,1);
+      cancelLayoutEditing();
+    }""")
+    probe.wait_for_function("""() => {
+      const saved=JSON.parse(localStorage.shkafchik_db);
+      const slot=saved?.homeSlots?.root?.['folder:'+db.folders[0].id];
+      return slot?.col===3 && slot.row===2;
+    }""")
+    probe.evaluate("save()")
+    probe.reload()
+    probe.wait_for_function("storageReady && location.hash==='#app'")
+    assert probe.evaluate("""() => {
+      const folder=db.folders[0];
+      const slot=db.homeSlots.root['folder:'+folder.id];
+      return folder.name==='Архив' && slot.col===3 && slot.row===2 &&
+        getHomeItems().some(item=>item.key==='folder:'+folder.id);
+    }""")
+    print("PASS folder creation, grid placement, cancellation and reload")
     probe.close()
     print("PASS calendar, schedule sync and reminder navigation")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
