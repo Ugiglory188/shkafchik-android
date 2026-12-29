@@ -731,13 +731,13 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 <div class="picker-overlay" id="eventDateWheel" aria-hidden="true"><div class="picker-card date-picker-card"><h3>Дата события</h3><div class="date-wheel-head"><span>День</span><span>Месяц</span><span>Год</span></div><div class="date-wheel-row"><div class="date-wheel-column" id="dateDayWheel"></div><div class="date-wheel-column" id="dateMonthWheel"></div><div class="date-wheel-column" id="dateYearWheel"></div></div><div class="picker-actions"><button type="button" class="secondary" id="cancelEventDate">Отмена</button><button type="button" class="primary" id="confirmEventDate">Готово</button></div></div></div>
 <div class="picker-overlay" id="customColorModal" aria-hidden="true"><div class="picker-card color-picker-card"><h3>Выберите цвет</h3><div class="color-preview-large" id="customColorPreview"></div><label class="color-range-label">Оттенок <span id="hueValue">180°</span></label><input type="range" id="colorHue" min="0" max="360" value="180"><label class="color-range-label">Насыщенность <span id="satValue">55%</span></label><input type="range" id="colorSat" min="0" max="100" value="55"><label class="color-range-label">Яркость <span id="lightValue">45%</span></label><input type="range" id="colorLight" min="8" max="92" value="45"><div class="picker-actions"><button type="button" class="secondary" id="cancelCustomColor">Отмена</button><button type="button" class="secondary" id="saveCustomColor">Сохранить цвет</button><button type="button" class="primary" id="confirmCustomColor">Установить</button></div></div></div>
 
-<div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">Убрать с главной</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
+<div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">В корзину</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
 <div class="photo-lightbox" id="photoLightbox"><button id="closePhotoLightbox" aria-label="Закрыть">×</button><img id="photoLightboxImg" alt="Фотография"></div>
 <script>
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.63';
+ let version='0.2.64';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -955,6 +955,11 @@ function ensurePhotoNotes(target=db){
   note.photoId=ph.id;note.hiddenPhotoNote=true;note.folderId=ph.parentId??null;
   if(!note.title||note.title==='Фотография')note.title=ph.name||'Фотография';
   ph.noteId=note.id;
+  // Older folder deletions could mark only the hidden note. Keep the photo intact.
+  if(!ph.deletedAt&&note.deletedAt){
+   delete note.deletedAt;
+   target.trash=target.trash.filter(t=>t.type!=='note'||t.id!==note.id);
+  }
  });
 }
 ensurePhotoNotes();
@@ -1847,25 +1852,160 @@ $('viewModal').addEventListener('click',e=>{
 });
 $('editNote').onclick=()=>editNote(viewingNote);
 $('moveNote').onclick=()=>openMoveDialog('note',viewingNote);
-$('deleteNote').onclick=()=>openModal('deleteNoteConfirmModal');
-$('confirmDeleteNote').onclick=()=>{
- const n=db.notes.find(x=>x.id===viewingNote);
- if(!n)return;
- if(n.hiddenPhotoNote){
-  const photoId=n.photoId;
-  db.photos=db.photos.filter(p=>p.id!==photoId);
-  db.notes=db.notes.filter(x=>x.id!==n.id);
-  db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+photoId)]));
-  save();closeModal('deleteNoteConfirmModal');closeModal('viewModal');render();toast('Фотография удалена');return;
+function confirmNoteRemoval(id){
+ const note=db.notes.find(n=>n.id===id);
+ if(!note||note.deletedAt)return;
+ viewingNote=id;
+ const modal=$('deleteNoteConfirmModal');
+ modal.querySelector('h3').textContent=note.hiddenPhotoNote?'Переместить фото и заметку в корзину?':'Переместить заметку в корзину?';
+ modal.querySelector('p').textContent=note.hiddenPhotoNote?'Фотографию и заметку можно восстановить вместе в течение 30 дней.':'Заметка будет перемещена в корзину. Её можно будет восстановить в течение 30 дней.';
+ openModal('deleteNoteConfirmModal');
+}
+$('deleteNote').onclick=()=>confirmNoteRemoval(viewingNote);
+const trashLifetime=30*86400000;
+function trashObject(state,type,id){
+ const list=type==='photo'?state.photos:type==='note'?state.notes:state.folders;
+ return list.find(item=>item.id===id);
+}
+// Work on a separate snapshot so a failed write cannot leave a pending permanent deletion.
+async function changeTrash(change,message){
+ if(restoring||!storageReady)return false;
+ restoring=true;
+ document.body.inert=true;
+ try{
+  await photoWriteQueue;
+  const next=capture(db);
+  if(change(next)===false)return false;
+  await commitSnapshot(next);
+  db=next;
+ }catch(error){
+  toast('Корзина не изменена. Проверь свободное место.');
+  return false;
+ }finally{
+  restoring=false;
+  document.body.inert=false;
  }
- n.deletedAt=Date.now();db.trash.push({type:'note',id:n.id,deletedAt:n.deletedAt});
- save();closeModal('deleteNoteConfirmModal');closeModal('viewModal');render();toast('Перемещено в корзину');
+ if(message)toast(message);
+ return true;
+}
+function markTrash(state,type,item,deletedAt,batch){
+ if(!item||item.deletedAt)return false;
+ const entry={type,id:item.id,deletedAt,batch};
+ if(type==='photo'){
+  const note=trashObject(state,'note',item.noteId);
+  if(!note||note.photoId!==item.id||!note.hiddenPhotoNote)throw new Error('Нет связанной заметки');
+  note.deletedAt=deletedAt;
+  entry.slot=state.homeSlots[item.parentId||'root']?.['photo:'+item.id];
+ }
+ item.deletedAt=deletedAt;
+ state.trash.push(entry);
+ return true;
+}
+async function trashPhoto(id){
+ const saved=await changeTrash(s=>markTrash(s,'photo',trashObject(s,'photo',id),Date.now()),'Фото и заметка в корзине на 30 дней');
+ if(saved)render();
+ return saved;
+}
+$('confirmDeleteNote').onclick=async()=>{
+ const n=trashObject(db,'note',viewingNote);
+ if(!n)return;
+ const ok=n.hiddenPhotoNote?await trashPhoto(n.photoId):
+  await changeTrash(s=>markTrash(s,'note',trashObject(s,'note',n.id),Date.now()),'Перемещено в корзину');
+ if(ok){closeModal('deleteNoteConfirmModal');closeModal('viewModal');render()}
 };
 function descendants(id){let ids=[id];db.folders.filter(f=>f.parentId===id).forEach(f=>ids.push(...descendants(f.id)));return ids}
-$('moveContents').onclick=()=>{let f=db.folders.find(x=>x.id===editingFolder);db.folders.filter(x=>x.parentId===editingFolder).forEach(x=>x.parentId=f.parentId);db.notes.filter(x=>x.folderId===editingFolder).forEach(x=>x.folderId=f.parentId);f.deletedAt=Date.now();db.trash.push({type:'folder',id:f.id,deletedAt:f.deletedAt});save();closeModal('confirmModal');render();toast('Содержимое перенесено')};
-$('deleteContents').onclick=()=>{let ids=descendants(editingFolder),now=Date.now();ids.forEach(id=>{let f=db.folders.find(x=>x.id===id);if(f)f.deletedAt=now;db.trash.push({type:'folder',id,deletedAt:now})});db.notes.filter(n=>ids.includes(n.folderId)).forEach(n=>{n.deletedAt=now;db.trash.push({type:'note',id:n.id,deletedAt:now})});save();closeModal('confirmModal');if(ids.includes(currentFolder))currentFolder=null;render();toast('Перемещено в корзину')};
-function renderTrash(){let items=db.trash.filter(t=>Date.now()-t.deletedAt<30*86400000);$('trashItems').innerHTML=items.map(t=>{let o=t.type==='note'?db.notes.find(x=>x.id===t.id):db.folders.find(x=>x.id===t.id);return o?`<div class="note"><span>${t.type==='note'?'▤':'📁'}</span><span style="flex:1">${esc(o.title||o.name)}</span><button class="small-action" data-restore="${t.type}:${t.id}">Восстановить</button></div>`:''}).join('')||'<div class="empty">Корзина пуста</div>';$('trashItems').querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{let [type,id]=b.dataset.restore.split(':');let o=(type==='note'?db.notes:db.folders).find(x=>x.id===id);if(o){delete o.deletedAt;db.trash=db.trash.filter(t=>!(t.type===type&&t.id===id));save();renderTrash();render();toast('Восстановлено')}})}
-$('emptyTrash').onclick=()=>{if(!confirm('Удалить содержимое корзины окончательно?'))return;let ids=db.trash;db.notes=db.notes.filter(n=>!ids.some(t=>t.type==='note'&&t.id===n.id));db.folders=db.folders.filter(f=>!ids.some(t=>t.type==='folder'&&t.id===f.id));db.trash=[];save();renderTrash();render();toast('Корзина очищена')};
+$('moveContents').onclick=async()=>{
+ const id=editingFolder;
+ const ok=await changeTrash(s=>{
+  const f=trashObject(s,'folder',id);
+  if(!f||f.deletedAt)return false;
+  for(const child of [...s.folders,...s.photos])if(child.parentId===id)child.parentId=f.parentId;
+  for(const n of s.notes)if(n.folderId===id)n.folderId=f.parentId;
+  return markTrash(s,'folder',f,Date.now());
+ },'Содержимое перенесено');
+ if(ok){
+  if(currentFolder===id)currentFolder=trashObject(db,'folder',id).parentId??null;
+  closeModal('confirmModal');render();
+ }
+};
+$('deleteContents').onclick=async()=>{
+ const ids=new Set(descendants(editingFolder)),now=Date.now(),batch=uid();
+ const ok=await changeTrash(s=>{
+  for(const f of s.folders)if(ids.has(f.id))markTrash(s,'folder',f,now,batch);
+  for(const p of s.photos)if(ids.has(p.parentId))markTrash(s,'photo',p,now,batch);
+  for(const n of s.notes)if(!n.hiddenPhotoNote&&ids.has(n.folderId))markTrash(s,'note',n,now,batch);
+ },'Перемещено в корзину');
+ if(ok){closeModal('confirmModal');if(ids.has(currentFolder))currentFolder=null;render()}
+};
+async function restoreTrash(type,id){
+ const ok=await changeTrash(s=>{
+  const target=s.trash.find(t=>t.type===type&&t.id===id);
+  if(!target||Date.now()-target.deletedAt>=trashLifetime)return false;
+  const folders=type==='folder'&&target.batch?new Set(descendants(id)):new Set();
+  const restored=[];
+  s.trash=s.trash.filter(t=>{
+   const item=trashObject(s,t.type,t.id);
+   if(!item||item.deletedAt!==t.deletedAt)return true;
+   const owner=t.type==='folder'?item.id:t.type==='photo'?item.parentId:item.folderId;
+   if(t!==target&&!(folders.has(owner)&&target.batch===t.batch&&target.deletedAt===t.deletedAt))return true;
+   delete item.deletedAt;
+   restored.push([t,item]);
+   return false;
+  });
+  for(const [t,item] of restored){
+   const field=t.type==='note'?'folderId':'parentId';
+   const parent=trashObject(s,'folder',item[field]);
+   if(!parent||parent.deletedAt)item[field]=null;
+   if(t.type==='photo'){
+    const note=trashObject(s,'note',item.noteId);
+    delete note.deletedAt;
+    note.folderId=item.parentId;
+    const key=item.parentId||'root';
+    if(t.slot)(s.homeSlots[key]??={})['photo:'+item.id]=t.slot;
+   }
+  }
+  return restored.length>0;
+ },'Восстановлено');
+ if(ok){renderTrash();render()}
+ return ok;
+}
+function renderTrash(){
+ const items=db.trash.filter(t=>Date.now()-t.deletedAt<trashLifetime);
+ $('trashItems').innerHTML=items.map(t=>{
+  const obj=trashObject(db,t.type,t.id);
+  if(!obj)return '';
+  const icon=t.type==='photo'?'🖼️':t.type==='note'?'▤':'📁';
+  const title=t.type==='photo'?(obj.name||'Фотография')+' · с заметкой':obj.title||obj.name;
+  return `<div class="note"><span>${icon}</span><span style="flex:1">${esc(title)}</span><button class="small-action" data-restore="${esc(t.type+':'+t.id)}">Восстановить</button></div>`;
+ }).join('')||'<div class="empty">Корзина пуста</div>';
+ $('trashItems').querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>restoreTrash(...b.dataset.restore.split(':')));
+}
+function purgeTrash(s,cutoff){
+ const photos=new Set(),notes=new Set(),folders=new Set();
+ s.trash=s.trash.filter(t=>{
+  if(t.deletedAt>cutoff)return true;
+  const item=trashObject(s,t.type,t.id);
+  if(!item||!item.deletedAt||item.deletedAt!==t.deletedAt)return false;
+  if(t.type==='photo'){
+   photos.add(item.id);notes.add(item.noteId);
+  }else if(t.type==='folder')folders.add(item.id);
+  else if(!item.hiddenPhotoNote)notes.add(item.id);
+  return false;
+ });
+ s.photos=s.photos.filter(p=>!photos.has(p.id));
+ s.notes=s.notes.filter(n=>!notes.has(n.id));
+ s.folders=s.folders.filter(f=>!folders.has(f.id));
+ for(const item of [...s.photos,...s.folders])if(folders.has(item.parentId))item.parentId=null;
+ for(const n of s.notes)if(folders.has(n.folderId))n.folderId=null;
+ const removed=new Set([...Array.from(photos,id=>'photo:'+id),...Array.from(folders,id=>'folder:'+id)]);
+ for(const id of folders){delete s.homeOrder[id];delete s.homeSlots[id]}
+ for(const [key,order] of Object.entries(s.homeOrder))s.homeOrder[key]=order.filter(k=>!removed.has(k));
+ for(const slots of Object.values(s.homeSlots))for(const key of removed)delete slots[key];
+}
+$('emptyTrash').onclick=async()=>{
+ if(!confirm('Удалить содержимое корзины окончательно?'))return;
+ if(await changeTrash(s=>purgeTrash(s,Infinity),'Корзина очищена')){renderTrash();render()}
+};
 let calendarCursor=new Date();calendarCursor.setDate(1);
 let calendarSelected=new Date();
 function setBottomTab(tab){
@@ -2534,7 +2674,7 @@ function openObjectActions(type,id){
   ['✏️','Редактировать заметку','Открыть связанную заметку','edit'],
   ['🔀','Переместить','Изменить расположение','move'],
   ['▧','Изменить размер','Выбрать размер фотографии','resize'],
-  ['🗑️','Удалить заметку и фотографию','Удалить связанный объект','delete']
+  ['🗑️','Фото и заметку в корзину','Восстановить можно в течение 30 дней','delete']
  ]:[
   ['✏️','Редактировать заметку','Изменить содержимое','edit'],
   ['🔀','Переместить','Выбрать папку','move'],
@@ -2559,8 +2699,8 @@ function runObjectAction(action){
  if(action==='color'&&note){editNote(note.id);openNoteColorPicker('note',note.color||'#B7DDBB');return}
  if(action==='resize'&&photo){openPhotoActions(id);return}
  if(action==='delete'){
-  if(type==='note'){viewingNote=id;openModal('deleteNoteConfirmModal');return}
-  if(photo){activePhotoId=id;const removed=db.photos.find(x=>x.id===id);db.photos=db.photos.filter(x=>x.id!==id);if(removed?.noteId)db.notes=db.notes.filter(n=>n.id!==removed.noteId);db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+id)]));save();render();toast('Фотография и заметка удалены')}
+  if(type==='note'){confirmNoteRemoval(id);return}
+  if(photo)return trashPhoto(photo.id);
  }
 }
 function openPhotoActions(id){const ph=db.photos.find(x=>x.id===id);if(!ph)return;activePhotoId=id;$('photoActionsTitle').textContent=ph.name||'Фотография';$('photoActionsPreview').src=ph.data;document.querySelectorAll('[data-photo-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.photoSize)===Number(ph.size||1)));openModal('photoActionsModal')}
@@ -2618,7 +2758,9 @@ $('movePhotoBtn').onclick=()=>{
  toast('Перемести фотографию пальцем по сетке и нажми «Готово»');
 };
 $('replacePhotoBtn').onclick=()=>{photoReplaceTarget=activePhotoId;$('homePhotoInput').value='';$('homePhotoInput').click()};
-$('removePhotoBtn').onclick=()=>{if(!activePhotoId)return;const removedPhoto=db.photos.find(x=>x.id===activePhotoId);db.photos=db.photos.filter(x=>x.id!==activePhotoId);if(removedPhoto?.noteId)db.notes=db.notes.filter(n=>n.id!==removedPhoto.noteId);db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+activePhotoId)]));save();closeModal('photoActionsModal');render();toast('Фотография убрана с главной')};
+$('removePhotoBtn').onclick=async()=>{
+ if(activePhotoId&&await trashPhoto(activePhotoId))closeModal('photoActionsModal');
+};
 function startLayoutEditing(){
  if(layoutEditing)return;
  layoutBeforeSnapshot={
@@ -2680,7 +2822,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.63',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.64',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -2734,7 +2876,7 @@ async function normalizeBackup(obj){
  const result={events:[],photos:[],trash:[],noteColors:[],folderColors:[],eventColors:[],homeOrder:{},homeSlots:{},...source};
  for(const field of ['events','photos','trash','folderColors','noteColors','eventColors'])checkBackup(Array.isArray(result[field]));
  checkBackup(record(result.homeOrder)&&record(result.homeSlots)&&Object.values(result.homeOrder).every(Array.isArray));
- checkBackup(result.trash.every(t=>record(t)&&typeof t.id==='string'&&['note','folder'].includes(t.type)));
+ checkBackup(result.trash.every(t=>record(t)&&typeof t.id==='string'&&['note','folder','photo'].includes(t.type)));
  for(const k of ['folderColors','noteColors','eventColors'])checkBackup(result[k].every(c=>typeof c==='string'));
  if(result.notificationSent!=null)checkBackup(Array.isArray(result.notificationSent));
  checkBackup(!('language' in result)||['ru','en'].includes(result.language));
@@ -2782,6 +2924,14 @@ async function normalizeBackup(obj){
   await image.decode();
   image.removeAttribute('src');
  }
+ const deletedPhotos=new Set();
+ for(const t of result.trash.filter(t=>t.type==='photo')){
+  const p=photos.get(t.id),n=notes.get(p?.noteId);
+  checkBackup(!deletedPhotos.has(t.id)&&Number.isFinite(t.deletedAt)&&t.deletedAt>0&&
+   p?.deletedAt===t.deletedAt&&n?.deletedAt===t.deletedAt&&n.photoId===p.id&&n.hiddenPhotoNote);
+  deletedPhotos.add(t.id);
+ }
+ for(const p of result.photos)checkBackup(!p.deletedAt||deletedPhotos.has(p.id));
  ensurePhotoNotes(result);
  return result;
 }
@@ -2821,11 +2971,14 @@ $('backupFileInput').onchange=async e=>{
   if(!committed){restoring=false;document.body.inert=false}
  }
 };
-function cleanupTrash(){let cutoff=Date.now()-30*86400000;let old=db.trash.filter(t=>t.deletedAt<cutoff);old.forEach(t=>{if(t.type==='note')db.notes=db.notes.filter(n=>n.id!==t.id);else db.folders=db.folders.filter(f=>f.id!==t.id)});db.trash=db.trash.filter(t=>t.deletedAt>=cutoff);if(old.length)save()}
+async function cleanupTrash(){
+ const cutoff=Date.now()-trashLifetime;
+ if(db.trash.some(t=>t.deletedAt<=cutoff))await changeTrash(s=>purgeTrash(s,cutoff));
+}
 (async()=>{
  try{await initializePhotoStorage();}
  catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
- if(storageReady){cleanupTrash();startReminderScanner()}
+ if(storageReady){await cleanupTrash();startReminderScanner()}
  else alert('Не удалось загрузить фотографии или вложения. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
  render();history.replaceState({shkafchik:navSnapshot()},'','#app');
 })();
