@@ -92,6 +92,40 @@ with sync_playwright() as pw:
         getHomeItems().some(item=>item.key==='folder:'+folder.id);
     }""")
     print("PASS folder creation, grid placement, cancellation and reload")
+    probe.evaluate("""async () => {
+      editNote();
+      const editor=$('noteEditor');
+      editor.textContent='Путеводитель';
+      editor.focus();
+      const range=document.createRange();
+      range.selectNodeContents(editor);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      rememberEditorSelection();
+      document.querySelector('#editorToolbar [data-cmd=bold]').click();
+      await $('saveNote').onclick();
+      $('settingsBtn').click();
+      $('languageSelect').value='en';
+      $('languageSelect').dispatchEvent(new Event('change'));
+      await save();
+    }""")
+    probe.reload()
+    probe.wait_for_function("storageReady && location.hash==='#app'")
+    assert probe.evaluate("""() => {
+      if($('languageSelect').value!=='en')return false;
+      $('searchToggle').click();
+      $('searchInput').value='путеводитель';
+      $('searchInput').dispatchEvent(new Event('input'));
+      const result=$('notesList').querySelector('[data-note]');
+      if(!result)return false;
+      editNote(result.dataset.note);
+      const bold=$('noteEditor').querySelector('b,strong');
+      return bold?.textContent==='Путеводитель';
+    }""")
+    probe.go_back()
+    probe.wait_for_function("!$('noteModal').classList.contains('show')")
+    print("PASS formatting, language, search and back navigation after reload")
     probe.close()
     print("PASS calendar, schedule sync and reminder navigation")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
