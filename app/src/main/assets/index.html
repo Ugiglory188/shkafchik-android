@@ -737,7 +737,7 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.33';
+ let version='0.2.62';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -752,14 +752,14 @@ const iconGroups={
  'Отдых':['✈️','🚗','🚲','🧳','🏕️','🎮','🏋️','⚽','🏖️','🎬','🍿','🎲'],
  'Личное':['⭐','❤️','🔒','🛡️','🔑','📅','💡','🎯','🌙','☀️','👥','🎁']
 };
-let db=JSON.parse(localStorage.getItem('shkafchik_db')||'null')||{folders:[],notes:[],trash:[]};db.events=Array.isArray(db.events)?db.events:[];db.photos=Array.isArray(db.photos)?db.photos:[];db.homeOrder=db.homeOrder&&typeof db.homeOrder==='object'?db.homeOrder:{};db.homeSlots=db.homeSlots&&typeof db.homeSlots==='object'?db.homeSlots:{};db.noteColors=Array.isArray(db.noteColors)?db.noteColors:[];db.folderColors=Array.isArray(db.folderColors)?db.folderColors:[];db.eventColors=Array.isArray(db.eventColors)?db.eventColors:[];
+let db=JSON.parse(localStorage.getItem('shkafchik_db')||'null')||{folders:[],notes:[],trash:[]};db.trash??=[];db.events=Array.isArray(db.events)?db.events:[];db.photos=Array.isArray(db.photos)?db.photos:[];db.homeOrder=db.homeOrder&&typeof db.homeOrder==='object'?db.homeOrder:{};db.homeSlots=db.homeSlots&&typeof db.homeSlots==='object'?db.homeSlots:{};db.noteColors=Array.isArray(db.noteColors)?db.noteColors:[];db.folderColors=Array.isArray(db.folderColors)?db.folderColors:[];db.eventColors=Array.isArray(db.eventColors)?db.eventColors:[];
 let currentFolder=null, editingFolder=null, editingNote=null, viewingNote=null, selectedIcon='📁',selectedColor=colors[2],activeIconTab='Все',trashMode=false,allMode=false;
 let selectedNoteColor='';
 let layoutEditing=false,layoutBeforeSnapshot=null,activePhotoId=null,photoReplaceTarget=null;
 // Фотографии хранятся отдельно в IndexedDB. В localStorage остаются только
 // записи и ссылки на изображения, чтобы не упираться в лимит WebView.
 const PHOTO_DB_NAME='shkafchik_media',PHOTO_STORE_NAME='photos';
-let photoDbPromise=null,photoWriteQueue=Promise.resolve();
+let photoDbPromise=null,photoWriteQueue=Promise.resolve(true);
 function openPhotoDB(){
  if(photoDbPromise)return photoDbPromise;
  photoDbPromise=new Promise((resolve,reject)=>{
@@ -774,56 +774,100 @@ function openPhotoDB(){
 function idbRequest(store,method,value){
  return new Promise((resolve,reject)=>{const req=method==='get'?store.get(value):method==='put'?store.put(value):store.delete(value);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Ошибка хранилища фотографий'));});
 }
-function databaseSnapshotWithoutPhotoData(){
- const snapshot=JSON.parse(JSON.stringify(db));
- snapshot.photos=(snapshot.photos||[]).map(ph=>{const item={...ph};delete item.data;return item;});
- return snapshot;
+// Keep each queued snapshot independent of subsequent edits. Images are immutable strings.
+let committedPhotos=new Map(), restoring=false, storageReady=false;
+function capture(source){
+ const {photos,...metadata}=source;
+ return {...JSON.parse(JSON.stringify(metadata)),photos:photos.map(p=>({...p}))};
+}
+function writeMedia(idb,records,remove=[]){
+ return new Promise((resolve,reject)=>{
+  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite');
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||new Error('Запись фотографий прервана'));
+  const store=tx.objectStore(PHOTO_STORE_NAME);
+  try{
+   for(const item of records)store.add(item);
+   for(const key of remove)store.delete(key);
+  }catch(error){tx.abort();reject(error)}
+ });
+}
+async function commitSnapshot(snapshot){
+ const next=new Map(), staged=[];
+ const photos=snapshot.photos.map(({data,mediaKey,...photo})=>{
+  if(!data||next.has(photo.id))throw new Error('Проверь фотографии');
+  const prev=committedPhotos.get(photo.id);
+  let key=prev?.key;
+  if(!prev||prev.data!==data){
+   // Never overwrite the image referenced by the current localStorage snapshot.
+   key='media:'+crypto.getRandomValues(new Uint32Array(4)).join('-');
+   staged.push({id:key,data});
+  }
+  next.set(photo.id,{key,data});
+  return {...photo,mediaKey:key};
+ });
+ const serialized=JSON.stringify({...snapshot,photos});
+ const previous=committedPhotos;
+ let idb;
+ if(staged.length){
+  idb=await openPhotoDB();
+  await writeMedia(idb,staged);
+ }
+ try{
+  for(const record of staged){
+   const store=idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME);
+   const saved=await idbRequest(store,'get',record.id);
+   if(saved?.data!==record.data)throw new Error('Ошибка проверки фотографии');
+  }
+  localStorage.setItem('shkafchik_db',serialized);
+ }catch(error){
+  if(idb)await writeMedia(idb,[],staged.map(p=>p.id)).catch(()=>{});
+  throw error;
+ }
+ committedPhotos=next;
+ // Cleanup is best effort. A cleanup failure must never roll back a committed snapshot.
+ const obsolete=[];
+ for(const [id,p] of previous)if(next.get(id)?.key!==p.key)obsolete.push(p.key);
+ if(obsolete.length){
+  try{await writeMedia(await openPhotoDB(),[],obsolete)}catch(e){console.warn('Очистка отложена')}
+ }
+ try{window.AndroidAPI?.syncReminders?.(JSON.stringify(snapshot.events||[]))}catch(e){console.warn('Напоминания не обновлены')}
 }
 function save(){
- const snapshot=databaseSnapshotWithoutPhotoData();
- photoWriteQueue=photoWriteQueue.then(async()=>{
-  const idb=await openPhotoDB();
-  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite'),store=tx.objectStore(PHOTO_STORE_NAME);
-  const liveIds=new Set((db.photos||[]).map(ph=>ph.id));
-  for(const ph of db.photos||[]){if(ph.data)store.put({id:ph.id,data:ph.data});}
-  const keysReq=store.getAllKeys();
-  keysReq.onsuccess=()=>{for(const key of keysReq.result){if(!liveIds.has(key))store.delete(key);}};
-  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Не удалось сохранить фотографии'));tx.onabort=()=>reject(tx.error||new Error('Сохранение фотографий отменено'));});
-  localStorage.setItem('shkafchik_db',JSON.stringify(snapshot));
- }).catch(err=>{
-  console.error('Ошибка сохранения Шкафчика',err);
-  toast(err&&err.name==='QuotaExceededError'?'Недостаточно места в памяти приложения. Освободи место на телефоне.':'Не удалось сохранить данные. Проверь свободное место.');
+ if(restoring||!storageReady){
+  toast('Сохранение временно недоступно');
+  return Promise.resolve(false);
+ }
+ const snapshot=capture(db);
+ photoWriteQueue=photoWriteQueue.then(()=>commitSnapshot(snapshot)).then(()=>true).catch(err=>{
+  toast(err.name==='QuotaExceededError'?'Недостаточно места для сохранения':'Изменения не сохранены. Проверь свободное место.');
+  return false;
  });
- try{if(window.AndroidAPI&&typeof window.AndroidAPI.syncReminders==='function')window.AndroidAPI.syncReminders(JSON.stringify(db.events||[]));}catch(err){console.warn('Не удалось обновить системные напоминания',err);}
  return photoWriteQueue;
 }
 async function initializePhotoStorage(){
- const idb=await openPhotoDB();
- const legacy=(db.photos||[]).filter(ph=>!!ph.data);
- if(legacy.length){
-  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite'),store=tx.objectStore(PHOTO_STORE_NAME);
-  legacy.forEach(ph=>store.put({id:ph.id,data:ph.data}));
-  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Не удалось перенести старые фотографии'));tx.onabort=()=>reject(tx.error||new Error('Перенос фотографий отменён'));});
+ const legacy=db.photos.some(p=>p.data);
+ for(const ph of db.photos){
+  if(ph.data)continue;
+  const idb=await openPhotoDB(),key=ph.mediaKey??ph.id;
+  const saved=await idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',key);
+  if(!saved?.data)throw new Error('Фотография не найдена');
+  ph.data=saved.data;
+  committedPhotos.set(ph.id,{key,data:ph.data});
  }
- for(const ph of db.photos||[]){
-  if(!ph.data){const readTx=idb.transaction(PHOTO_STORE_NAME,'readonly');const saved=await idbRequest(readTx.objectStore(PHOTO_STORE_NAME),'get',ph.id);if(saved&&saved.data)ph.data=saved.data;}
- }
- // Сначала убеждаемся, что все прежние изображения доступны, и только потом
- // убираем их тяжёлые копии из localStorage.
- const missing=(db.photos||[]).filter(ph=>!ph.data);
- if(missing.length)throw new Error('Часть фотографий не найдена в хранилище. Старые данные сохранены.');
- if(legacy.length){await save();}
+ if(legacy)await commitSnapshot(capture(db));
+ storageReady=true;
 }
 const formatDate=ts=>ts?new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const uid=()=>Math.random().toString(36).slice(2,10);
 // Every home photo is represented by one hidden note record. The image data stays
 // in db.photos only; the note stores a stable link to avoid duplicating large base64 data.
-function ensurePhotoNotes(){
- db.photos.forEach(ph=>{
-  let note=db.notes.find(n=>n.id===ph.noteId || n.photoId===ph.id);
+function ensurePhotoNotes(target=db){
+ target.photos.forEach(ph=>{
+  let note=target.notes.find(n=>n.id===ph.noteId || n.photoId===ph.id);
   if(!note){
    note={id:uid(),photoId:ph.id,hiddenPhotoNote:true,folderId:ph.parentId??null,title:ph.name||'Фотография',body:'',bodyHtml:'',attachments:[],createdAt:ph.createdAt||Date.now(),updatedAt:ph.createdAt||Date.now()};
-   db.notes.push(note);
+   target.notes.push(note);
   }
   note.photoId=ph.id;note.hiddenPhotoNote=true;note.folderId=ph.parentId??null;
   if(!note.title||note.title==='Фотография')note.title=ph.name||'Фотография';
@@ -895,7 +939,7 @@ const translations={
 };
 const originalTextNodes=new WeakMap();
 function applyLanguage(){
- const lang=localStorage.getItem('shkafchik_language')||'ru';
+ const lang=db.language||localStorage.getItem('shkafchik_language')||'ru';
  const select=$('languageSelect');
  if(select && select.value!==lang)select.value=lang;
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -922,9 +966,9 @@ function applyLanguage(){
  });
  document.documentElement.lang=lang;
 }
-$('languageSelect').value=localStorage.getItem('shkafchik_language')||'ru';
+$('languageSelect').value=db.language||localStorage.getItem('shkafchik_language')||'ru';
 $('languageSelect').onchange=e=>{
- localStorage.setItem('shkafchik_language',e.target.value);
+ db.language=e.target.value;save();
  applyLanguage();
  toast(e.target.value==='en'?'Language changed to English':'Язык изменён на русский');
 };
@@ -1167,7 +1211,7 @@ function scheduleAutoSave(){
  autoSaveTimer=setTimeout(()=>persistNote(true),700);
 }
 let pendingNewNoteFolderId=undefined;
-function persistNote(silent=false){
+async function persistNote(silent=false){
  const title=$('noteTitle').value.trim();
  const htmlBody=$('noteEditor').innerHTML.trim();
  const body=plainTextFromEditor();
@@ -1182,8 +1226,9 @@ function persistNote(silent=false){
    Object.assign(n,{title:title||'Без названия',body,bodyHtml:htmlBody,attachments:editorAttachments.slice(),color:selectedNoteColor||'',updatedAt:now});
  }
  try{
-   save();
+   if(!await save())throw new Error();
    $('autosaveStatus').textContent='Сохранено автоматически';
+   return true;
  }catch(e){
    $('autosaveStatus').textContent='Не удалось сохранить — возможно, недостаточно памяти';
    if(!silent)toast('Не удалось сохранить изменения');
@@ -1604,11 +1649,11 @@ $('fileInput').onchange=e=>{
    reader.readAsDataURL(file);
  });
 };
-$('saveNote').onclick=()=>{
+$('saveNote').onclick=async()=>{
  const title=$('noteTitle').value.trim(),body=plainTextFromEditor();
  if(!title&&!body&&!editorAttachments.length){toast('Добавь текст или файл');return}
  clearTimeout(autoSaveTimer);
- persistNote(false);
+ if(!await persistNote(false))return;
  closeModal('noteModal');render();toast('Заметка сохранена');
 };
 let moveTarget=null;
@@ -1804,6 +1849,7 @@ $('testNotificationBtn').onclick=()=>{
  $('notificationStatus').textContent=ok?'Запрос отправлен Android. Подожди несколько секунд.':'Android API не найден. Открой APK, собранный конструктором с включёнными уведомлениями.';
 };
 function scanCalendarReminders(){
+ if(restoring||!storageReady)return;
  if(!Array.isArray(db.events)||!db.events.length)return;
  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const sent=Array.isArray(db.notificationSent)?db.notificationSent:[];
@@ -2444,14 +2490,16 @@ $('homePhotoInput').onchange=async e=>{
   const file=files[0],target=photoReplaceTarget;photoReplaceTarget=null;
   const ph=db.photos.find(x=>x.id===target);if(!ph)return;
   const oldData=ph.data,oldName=ph.name;
+  const original=db.notes.find(n=>n.id===ph.noteId),prior=original&&{...original};
   try{
    const data=await readAndCompressImage(file);
    ph.data=data;ph.name=file.name.replace(/\\.[^.]+$/,'');
    const linked=db.notes.find(n=>n.id===ph.noteId);
    if(linked){if(!linked.title||linked.title===oldName)linked.title=ph.name;linked.updatedAt=Date.now()}
-   save();render();openObjectActions('photo',ph.id);toast('Фотография заменена');
+   if(!await save())throw new Error('Фотография не сохранена');
+   render();openObjectActions('photo',ph.id);toast('Фотография заменена');
   }catch(err){
-   ph.data=oldData;ph.name=oldName;
+   ph.data=oldData;ph.name=oldName;if(original)Object.assign(original,prior);
    toast(err&&err.name==='QuotaExceededError'?'Недостаточно места для фотографии. Удали несколько старых фото или добавь изображение меньшего размера.':(err.message||'Не удалось заменить фотографию'));
   }
   return;
@@ -2462,7 +2510,7 @@ $('homePhotoInput').onchange=async e=>{
   try{
    const data=await readAndCompressImage(file);
    ph={id:uid(),parentId:currentFolder??null,name:file.name.replace(/\\.[^.]+$/,''),data,size:1,createdAt:Date.now()};
-   db.photos.push(ph);ensurePhotoNotes();save();added++;
+   db.photos.push(ph);ensurePhotoNotes();if(!await save())throw new Error('Фотография не сохранена');added++;
   }catch(err){
    failed++;
    if(ph){db.photos=db.photos.filter(x=>x.id!==ph.id);db.notes=db.notes.filter(n=>n.photoId!==ph.id)}
@@ -2538,19 +2586,19 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('#scopePicker')){$('scopeMenu').classList.add('hidden');$('scopeTrigger').setAttribute('aria-expanded','false')}
 });
 $('searchToggle').onclick=()=>{const bar=$('searchBar');bar.classList.toggle('hidden');if(!bar.classList.contains('hidden'))$('searchInput').focus();else{$('searchInput').value='';searchScope='current';updateScopePicker();render()}};
-$('settingsBtn').onclick=()=>{ $('backupStatus').textContent='В копию войдут все папки, заметки, фотографии и вложения.'; $('languageSelect').value=localStorage.getItem('shkafchik_language')||'ru'; openModal('settingsModal'); applyLanguage() };
+$('settingsBtn').onclick=()=>{ $('backupStatus').textContent='В копию войдут все папки, заметки, фотографии и вложения.'; $('languageSelect').value=db.language||localStorage.getItem('shkafchik_language')||'ru'; openModal('settingsModal'); applyLanguage() };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
 
-function makeBackup(){
+async function makeBackup(){
  try{
-  // Keep every current database field, including calendar events and future additions.
-  const snapshot=JSON.parse(JSON.stringify(db));
+  if(!storageReady||restoring)throw new Error('Хранилище недоступно');
+  const snapshot=capture(db);
+  for(const p of snapshot.photos){checkBackup(p.data);delete p.mediaKey}
+  snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
-   app:'Шкафчик',
-   backupFormat:2,
-   createdAt:new Date().toISOString(),
-   appVersion:'0.2.20',
-   data:snapshot
+   app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.62',
+   sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
   const filename='shkafchik-backup-'+stamp+'.json';
@@ -2580,20 +2628,78 @@ window.nativeBackupSaveResult=function(success,message){
  if(success)toast('Резервная копия сохранена');
  else if(message && message.indexOf('отменено')<0)toast('Не удалось сохранить копию');
 };
-function normalizeBackup(obj){
- if(!obj || typeof obj!=='object')return null;
- // Current envelope, older envelope, or raw database JSON are accepted.
- let source=obj.data && typeof obj.data==='object' ? obj.data : obj;
- const folders=Array.isArray(source.folders)?source.folders:null;
- const notes=Array.isArray(source.notes)?source.notes:null;
- if(!folders || !notes)return null;
- const normalized={...source,folders,notes,
-  trash:Array.isArray(source.trash)?source.trash:[],
-  events:Array.isArray(source.events)?source.events:[],
-  photos:Array.isArray(source.photos)?source.photos:[],
-  homeOrder:source.homeOrder&&typeof source.homeOrder==='object'?source.homeOrder:{}
- };
- return normalized;
+// Checksum detects accidental edits and truncation, not the origin of the file.
+async function backupDigest(data){
+ const bytes=new TextEncoder().encode(JSON.stringify(data));
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function checkBackup(condition){
+ if(!condition)throw new Error('Некорректная резервная копия');
+}
+async function normalizeBackup(obj){
+ const record=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ checkBackup(record(obj)&&(!('app' in obj)||obj.app==='Шкафчик'));
+ if('backupFormat' in obj)checkBackup([1,2,3].includes(obj.backupFormat)&&record(obj.data));
+ const source='data' in obj?obj.data:obj;
+ checkBackup(record(source)&&Array.isArray(source.folders)&&Array.isArray(source.notes));
+ if('sha256' in obj)checkBackup(obj.backupFormat===3);
+ if(obj.backupFormat===3){
+  checkBackup(obj.sha256===await backupDigest(source));
+  checkBackup(['photos','events','trash'].every(k=>Array.isArray(source[k])));
+ }
+ const result={events:[],photos:[],trash:[],noteColors:[],folderColors:[],eventColors:[],homeOrder:{},homeSlots:{},...source};
+ for(const field of ['events','photos','trash','folderColors','noteColors','eventColors'])checkBackup(Array.isArray(result[field]));
+ checkBackup(record(result.homeOrder)&&record(result.homeSlots)&&Object.values(result.homeOrder).every(Array.isArray));
+ checkBackup(result.trash.every(t=>record(t)&&typeof t.id==='string'&&['note','folder'].includes(t.type)));
+ for(const k of ['folderColors','noteColors','eventColors'])checkBackup(result[k].every(c=>typeof c==='string'));
+ if(result.notificationSent!=null)checkBackup(Array.isArray(result.notificationSent));
+ checkBackup(!('language' in result)||['ru','en'].includes(result.language));
+ result.language??=db.language||localStorage.getItem('shkafchik_language')||'ru';
+ function index(items){
+  const map=new Map();
+  for(const item of items){
+   checkBackup(record(item)&&typeof item.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(item.id)&&!map.has(item.id));
+   map.set(item.id,item);
+  }
+  return map;
+ }
+ const folders=index(result.folders),notes=index(result.notes),photos=index(result.photos);
+ index(result.events);
+ for(const folder of result.folders){
+  checkBackup(typeof folder.name==='string');
+  const seen=new Set();
+  for(let f=folder;f.parentId!=null;f=folders.get(f.parentId)){
+   checkBackup(!seen.has(f)&&folders.has(f.parentId));
+   seen.add(f);
+  }
+ }
+ for(const event of result.events)checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
+ for(const note of result.notes){
+  checkBackup(note.folderId==null||folders.has(note.folderId));
+  checkBackup(['title','body','bodyHtml'].every(k=>note[k]==null||typeof note[k]==='string'));
+  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
+  if(note.hiddenPhotoNote||note.photoId!=null)checkBackup(photos.has(note.photoId)&&(!photos.get(note.photoId).noteId||photos.get(note.photoId).noteId===note.id));
+ }
+ const linked=new Set();
+ const owners=new Set();
+ for(const n of result.notes)if(n.photoId!=null){checkBackup(!owners.has(n.photoId));owners.add(n.photoId)}
+ for(const photo of result.photos){
+  checkBackup(photo.parentId==null||folders.has(photo.parentId));
+  if(photo.noteId!=null){
+   const note=notes.get(photo.noteId);
+   checkBackup(note&&!linked.has(note)&&(note.hiddenPhotoNote||note.photoId===photo.id)&&(!note.photoId||note.photoId===photo.id));
+   linked.add(note);
+  }
+  delete photo.mediaKey;
+  checkBackup(typeof photo.data==='string'&&/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photo.data));
+  const image=new Image();
+  image.src=photo.data;
+  await image.decode();
+  image.removeAttribute('src');
+ }
+ ensurePhotoNotes(result);
+ return result;
 }
 $('exportBackupBtn').onclick=makeBackup;
 $('importBackupBtn').onclick=()=>{
@@ -2601,42 +2707,42 @@ $('importBackupBtn').onclick=()=>{
  $('backupFileInput').click();
 };
 $('backupFileInput').onchange=async e=>{
- const file=e.target.files && e.target.files[0];
- if(!file)return;
+ const file=e.target.files?.[0];
+ if(!file||restoring)return;
+ const status=$('backupStatus');
+ let committed=false;
+ restoring=true;
+ document.body.inert=true;
  try{
-  if(file.size>100*1024*1024){
-   $('backupStatus').textContent='Файл слишком большой (более 100 МБ).';
-   toast('Слишком большой файл');return;
+  status.textContent='Проверка резервной копии…';
+  await photoWriteQueue;
+  const restored=await normalizeBackup(JSON.parse(await file.text()));
+  const counts=[restored.folders.length+' папок',restored.notes.length+' заметок',restored.photos.length+' фотографий',restored.events.length+' событий'].join(', ');
+  if(!confirm('Восстановить копию? '+counts+'. Текущие данные будут заменены. Используй только собственный файл.')){
+   status.textContent='Восстановление отменено.';
+   return;
   }
-  const parsed=JSON.parse(await file.text());
-  const restored=normalizeBackup(parsed);
-  if(!restored){
-   $('backupStatus').textContent='Не удалось распознать формат. Текущие данные не изменены.';
-   toast('Неподходящий файл резервной копии');return;
-  }
-  const counts=`${restored.folders.length} папок, ${restored.notes.length} заметок и ${restored.events.length} событий календаря`;
-  if(!confirm(`Восстановить копию: ${counts}? Текущие данные будут заменены. Сначала рекомендуется сохранить отдельную копию.`))return;
-  // Do not mutate in-memory or stored data until parsing and validation have succeeded.
-  const serialized=JSON.stringify(restored);
-  localStorage.setItem('shkafchik_db',serialized);
-  db=restored;ensurePhotoNotes();
-  currentFolder=null;editingFolder=null;editingNote=null;viewingNote=null;allMode=false;trashMode=false;
-  save();
-  render();
-  $('backupStatus').textContent='Данные успешно восстановлены. Проверь папки, заметки и календарь.';
-  toast('Резервная копия восстановлена');
-  closeModal('settingsModal');
- }catch(err){
-  console.error(err);
-  $('backupStatus').textContent='Не удалось прочитать или сохранить файл. Текущие данные не должны быть изменены.';
-  toast('Ошибка чтения резервной копии');
+  status.textContent='Сохранение и проверка фотографий…';
+  await commitSnapshot(restored);
+  committed=true;
+  db=restored;
+  clearTimeout(autoSaveTimer);
+  alert('Резервная копия восстановлена. Проверь записи и фотографии.');
+  location.reload();
+ }catch(error){
+  status.textContent=committed?'Данные записаны. Перезапусти приложение.':
+   'Восстановление не выполнено. Проверь файл и свободное место. Прежняя база сохранена.';
+  toast(status.textContent);
+ }finally{
+  if(!committed){restoring=false;document.body.inert=false}
  }
 };
 function cleanupTrash(){let cutoff=Date.now()-30*86400000;let old=db.trash.filter(t=>t.deletedAt<cutoff);old.forEach(t=>{if(t.type==='note')db.notes=db.notes.filter(n=>n.id!==t.id);else db.folders=db.folders.filter(f=>f.id!==t.id)});db.trash=db.trash.filter(t=>t.deletedAt>=cutoff);if(old.length)save()}
 (async()=>{
  try{await initializePhotoStorage();}
  catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
- cleanupTrash();startReminderScanner();
+ if(storageReady){cleanupTrash();startReminderScanner()}
+ else alert('Не удалось загрузить фотографии. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
  render();history.replaceState({shkafchik:navSnapshot()},'','#app');
 })();
 </script>

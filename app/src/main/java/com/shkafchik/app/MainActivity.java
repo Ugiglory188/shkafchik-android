@@ -229,11 +229,13 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingBackupJson != null) {
                 try (OutputStream stream = getContentResolver().openOutputStream(data.getData(), "w")) {
                     if (stream == null) throw new IOException("Не удалось открыть файл");
-                    stream.write(pendingBackupJson.getBytes("UTF-8"));
-                    stream.flush();
+                    java.io.Writer writer = new java.io.BufferedWriter(
+                            new java.io.OutputStreamWriter(stream, "UTF-8"));
+                    writer.write(pendingBackupJson);
+                    writer.flush();
                     ok = true;
                     message = "Резервная копия сохранена.";
-                } catch (Exception e) { message = "Ошибка сохранения: " + e.getMessage(); }
+                } catch (Exception e) { ok = false; message = "Ошибка сохранения: " + e.getMessage(); }
             }
             pendingBackupJson = null;
             if (web != null) {
