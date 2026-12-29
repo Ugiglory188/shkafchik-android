@@ -139,11 +139,29 @@
   <button id="paperMore" aria-label="Меню заметки" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v.5m0 6v.5m0 6v.5"/></svg></button>
  </div>
  <div id="paperMenu" hidden>
+  <button id="openGuide">Оглавление и поиск</button>
+  <button id="openCounts">Статистика</button>
   <div id="paperDates"></div>
   <div class="historyRow"><button data-history="undo">↶ Отмена</button><button data-history="redo">↷ Повтор</button></div>
   <button id="noteColorBtn">Цвет заметки</button><button id="paperTheme">Тема</button>
   <button id="moveNote">Переместить</button><button id="saveNote">Сохранить и закрыть</button>
   <button id="deleteNote">В корзину</button>
+ </div>
+ <div id="guide" hidden>
+  <div class="guideRow">
+   <button id="guideIndex">Оглавление</button><button id="guideFind">Поиск</button><button id="guideCounts">Статистика</button>
+   <button id="guideClose" aria-label="Закрыть">×</button>
+  </div>
+  <div id="guideContents">
+   <div class="guideRow"><button id="guideStart">↑ В начало</button><button id="guideEnd">↓ В конец</button></div>
+   <div id="headingList"></div>
+  </div>
+  <div id="guideSearch" hidden>
+   <input type="search" id="findNoteText" placeholder="Найти в заметке" aria-label="Найти в заметке" autocomplete="off">
+   <output id="matchCount" aria-live="polite"></output>
+   <button id="matchPrev" aria-label="Назад по совпадениям">↑</button><button id="matchNext" aria-label="Вперёд по совпадениям">↓</button>
+  </div>
+  <div id="guideStatistics" hidden></div>
  </div>
  <div id="paperScroll">
   <div class="manuscript">
@@ -157,7 +175,7 @@
   </div>
  </div>
  <div id="paperDock">
-  <div id="paperStats"><span id="wordCount"></span><span id="paperTime"></span></div>
+  <div id="paperStats"><button id="quickCounts">Статистика</button><span id="paperTime"></span></div>
   <div id="imageSizeControls" hidden><label for="imageSize">Размер фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue"></span></div>
   <div id="objectStrip" hidden>
    <div id="pictureOps" hidden>
@@ -199,6 +217,7 @@
  </div>
  <div id="objectDialog" hidden><form id="objectForm"><strong id="objectTitle"></strong><div id="objectFields"></div><div><button type="button" id="objectCancel">Отмена</button><button type="submit">Готово</button></div></form></div>
  <div id="original" hidden><img alt="Фото"><div><button data-zoom="out">−</button><button data-zoom="in">+</button><button data-zoom="save">Сохранить</button><button data-zoom="close">Закрыть</button></div></div>
+ <button id="guideRead" aria-label="Оглавление и поиск"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>
  <button id="exitReading" aria-label="Выйти из чтения"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
  <input id="imageInput" type="file" accept="image/*" multiple hidden><input id="fileInput" type="file" multiple hidden>
 </div></div>
@@ -285,7 +304,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.77';
+ let version='0.2.78';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -328,6 +347,7 @@ const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setT
 <script src="paper.js"></script>
 <script src="text-tools.js"></script>
 <script src="content.js"></script>
+<script src="guide.js"></script>
 <script>
 let moveTarget=null;
 function openMoveDialog(type,id){

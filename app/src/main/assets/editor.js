@@ -18,6 +18,7 @@ function removingLastObject(){
  return previous && (previous.attachments?.length || /<(table|img|hr|pre|blockquote)\b/i.test(previous.bodyHtml||''));
 }
 function flushEditor(force=false){
+ documentGuide.remember();
  if(editorFlush)return editorFlush;
  if(pendingFiles){
   toast('Дождись загрузки вложений');
@@ -78,6 +79,7 @@ function updateImageControls(){
  }
 }
 function scheduleAutoSave(){
+ documentGuide.invalidate();
  editorDirty=true;
  editorRevision++;
  paperStatus('Сохранение…');
@@ -107,7 +109,7 @@ async function persistNote(silent=false){
    if(!await save())throw new Error();
    if(editorRevision===revision){
     editorDirty=false;
-    paperStatus('Сохранено ✓');paperStats(n);
+    paperStatus('Сохранено ✓');paperStats(n);documentGuide.remember();
    }
    return true;
  }catch(e){

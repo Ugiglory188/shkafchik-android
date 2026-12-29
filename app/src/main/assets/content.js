@@ -8,8 +8,12 @@ function cleanContent(host){
  copy.querySelectorAll('.activeCell,.selected-image').forEach(el=>el.classList.remove('activeCell','selected-image'));
  return copy;
 }
-function contentMarkup(){return cleanContent(textHost).innerHTML}
+function contentMarkup(){
+ if(!textHost.querySelector('img[data-asset],.activeCell,.selected-image'))return textHost.innerHTML;
+ return cleanContent(textHost).innerHTML;
+}
 function activeAttachments(){
+ if(!editorAttachments.some(f=>f.inline))return editorAttachments.slice();
  const keep=new Set([...textHost.querySelectorAll('img[data-asset]')].map(img=>img.dataset.asset));
  return editorAttachments.filter(item=>!item.inline||keep.has(item.assetId));
 }
@@ -19,10 +23,10 @@ function imageSource(img){
  if(img.src.startsWith('data:image/'))return {data:img.src,name:img.alt||'Фото'};
  throw Error('Нет оригинала');
 }
-const shown=new Map(),visiblePics=new Set();
+const shown=new Map(),visiblePics=new Set(),nearPage=new Set();
 let loadingPics=false;
 function unloadImage(img){
- visiblePics.delete(img);
+ visiblePics.delete(img);nearPage.delete(img);
  if(shown.has(img)){
   URL.revokeObjectURL(shown.get(img));shown.delete(img);
   img.removeAttribute('src');
@@ -37,7 +41,7 @@ async function loadVisible(){
   if(!img.isConnected||shown.has(img))continue;
   try{
    const bytes=await documentBytes(imageSource(img));
-   if(!img.isConnected||!$('noteModal').classList.contains('show'))continue;
+   if(!nearPage.has(img)||!img.isConnected||!$('noteModal').classList.contains('show'))continue;
    const url=URL.createObjectURL(bytes);
    shown.set(img,url);
    img.src=url;
@@ -49,7 +53,7 @@ async function loadVisible(){
 }
 const picObserver=new IntersectionObserver(entries=>{
  for(const {target,isIntersecting} of entries){
-  if(isIntersecting)visiblePics.add(target);else unloadImage(target);
+  if(isIntersecting){nearPage.add(target);visiblePics.add(target)}else unloadImage(target);
  }
  loadVisible();
 },{root:$('paperScroll'),rootMargin:'420px 0px'});
@@ -57,10 +61,15 @@ function watchImages(){
  for(const img of shown.keys())if(!textHost.contains(img))unloadImage(img);
  textHost.querySelectorAll('img[data-asset]').forEach(img=>picObserver.observe(img));
 }
-function refreshContent(){
- hideContentTools();
- picObserver.disconnect();visiblePics.clear();
+function releaseDocumentImages(){
+ picObserver.disconnect();visiblePics.clear();nearPage.clear();
  for(const img of shown.keys())unloadImage(img);
+}
+new MutationObserver(()=>{
+ if(!$('noteModal').classList.contains('show'))releaseDocumentImages();
+}).observe($('noteModal'),{attributes:true,attributeFilter:['class']});
+function refreshContent(){
+ hideContentTools();releaseDocumentImages();
  watchImages();
 }
 function hideContentTools(){

@@ -638,3 +638,27 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 #noteModal #noteEditor td[style*="background-color"]{color:inherit}
 #noteModal #imageSizeControls input{min-width:0;flex:1}
 #noteModal #objectStrip{mask-image:linear-gradient(to right,#000 97%,transparent)}
+
+/* Document navigation stays outside the editable tree. */
+#noteModal #quickCounts{font-size:12px;color:var(--sub)}
+#noteModal #guideRead{display:none}
+#noteModal.reading #guideRead{display:grid;place-items:center;position:absolute;bottom:14px;right:64px;width:42px;height:42px;border-radius:50%;background:var(--hover);opacity:.86}
+#guide{background:var(--paper);border-bottom:1px solid var(--hair);padding:3px 12px 6px;flex:none;max-height:55%;overflow-y:auto;overscroll-behavior:contain}
+#guide .guideRow,#guideSearch{display:flex;align-items:center;gap:3px}
+#noteModal #guide button{font-size:14px;min-height:38px;flex:1;padding:4px}
+#noteModal #guide button[aria-pressed=true]{font-weight:600}
+#noteModal #guide #guideClose,#noteModal #guideSearch button{font-size:20px;flex:0 0 36px}
+#noteModal #guide #headingList button{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#headingList,#guideStatistics{color:var(--text);max-width:740px;margin:auto;font-size:14px;line-height:1.5}
+#headingList:empty:before{content:"Добавь заголовки H1, H2 или H3 через Aa";color:var(--sub)}
+#guideStatistics>div{display:flex;justify-content:space-between;padding:5px 8px}
+#noteModal #findNoteText{width:0;min-width:0;flex:1;background:var(--hover);border:0;border-radius:9px;font-size:15px;color:var(--text);padding:10px}
+#matchCount{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#paperScroll{position:relative;scroll-behavior:auto}
+#noteEditor::highlight(note-results){background:#ffe194;color:#211809}
+#noteEditor::highlight(note-current){background:#f79743;color:#151515}
+#noteModal #noteTitle.searchTitle{background:#ffe194;color:#211809}
+#readingTitle.searchTitle{background:#ffe194;color:#211809}
+#noteModal .searchRect{position:absolute;pointer-events:none;z-index:1;background:#ff9e2766;outline:1px solid #f69222}
+#noteModal .docFile{content-visibility:auto;contain-intrinsic-size:auto 55px}
+@media(max-width:350px){#noteModal #guide button{font-size:12px;padding:3px}#guide{padding-inline:6px}}

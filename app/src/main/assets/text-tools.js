@@ -48,9 +48,17 @@ const textHistory=(()=>{
   rememberEditorSelection();
   const old=snapshot();
   typing=0;applying=true;
-  try{fn()}finally{applying=false}
+  // Only the pre-command state belongs in undo history. Observe synchronous
+  // DOM changes instead of serializing a second copy of the entire book.
+  const observer=new MutationObserver(()=>{});
+  observer.observe(textHost,{subtree:true,childList:true,characterData:true,attributes:true});
+  let changed=false;
+  try{fn()}finally{
+   changed=observer.takeRecords().length>0;
+   observer.disconnect();applying=false;
+  }
   rememberEditorSelection();
-  if(!same(old,snapshot())){
+  if(changed||old.files.length!==editorAttachments.length||old.files.some((f,i)=>f!==editorAttachments[i])){
    push(past,old);future.length=0;update();scheduleAutoSave();
   }
   scheduleCaretFollow();

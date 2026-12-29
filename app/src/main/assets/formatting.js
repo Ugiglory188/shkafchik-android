@@ -35,8 +35,8 @@ $('noteEditor').addEventListener('input',e=>{
  const sel=window.getSelection();
  if(sel && sel.rangeCount){
    const r=sel.getRangeAt(0), node=r.startContainer, offset=r.startOffset;
-   if(node.nodeType===Node.TEXT_NODE && offset===node.textContent.length){
-     const prefix=node.textContent.slice(0,offset);
+   if(node.nodeType===Node.TEXT_NODE && offset===node.length && offset>0 && /\s/.test(node.substringData(offset-1,1))){
+     const prefix=node.substringData(Math.max(0,offset-64),Math.min(64,offset));
      const match=prefix.match(/(^|\n)(\s*)(\d+\.|[-*])\s$/);
      if(match&&!e.isComposing&&!node.parentElement.closest('li,.check-row')){
        const marker=match[0];
@@ -106,9 +106,10 @@ function nudgeCaretIntoView(){
   scroller.scrollTop-=visibleTop-caret.top+14;
  }
 }
+let caretFrame=0;
 function scheduleCaretFollow(){
- requestAnimationFrame(()=>requestAnimationFrame(nudgeCaretIntoView));
- setTimeout(nudgeCaretIntoView,45);
+ if(caretFrame)return;
+ caretFrame=requestAnimationFrame(()=>{caretFrame=0;nudgeCaretIntoView()});
 }
 const noteEditor=$('noteEditor');
 if(noteEditor){

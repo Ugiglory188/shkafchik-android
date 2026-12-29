@@ -12,7 +12,7 @@ const paperBlocks=(()=>{
    const kind=node.nodeType===1 && rules.find(([,selector])=>node.matches(selector));
    if(kind || node.nodeType===1 && node.matches('table,section,[data-block]')){
     paragraph=null;
-    if(kind)node.dataset.block=kind[0];
+    if(kind&&node.dataset.block!==kind[0])node.dataset.block=kind[0];
     continue;
    }
    if(!paragraph){
@@ -33,6 +33,9 @@ const paperBlocks=(()=>{
    normalize(root);
   },
   serialize(root){
+   // Normalized paragraph documents need no detached clone on subsequent saves.
+   if(!root.querySelector('img[data-asset],.activeCell,.selected-image') &&
+      [...root.childNodes].every(node=>node.nodeType===1 && node.dataset.block))return root.innerHTML;
    const copy=cleanContent(root);
    copy.querySelectorAll('.selected-image').forEach(img=>img.classList.remove('selected-image'));
    normalize(copy);
@@ -48,6 +51,7 @@ function paperStatus(message,failed=false){
 }
 $('autosaveStatus').onclick=()=>persistNote(true);
 function savePaperOnPause(){
+ documentGuide.remember();
  if(editorDirty && !editorFlush && !pendingFiles && $('noteModal').classList.contains('show')){
   clearTimeout(autoSaveTimer);
   persistNote(true);
@@ -61,9 +65,7 @@ function paperStats(note){
  $('paperDate').textContent=new Date(created).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
  $('paperDates').textContent=note?'Создана '+formatDate(created)+'\nИзменена '+formatDate(changed):'';
  $('paperTime').textContent=note?'Изменено в '+new Date(changed).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
- const count=((note?.body??plainTextFromEditor()).match(/\S+/g)||[]).length;
- const words=count%100>=11&&count%100<=14?'слов':count%10===1?'слово':[2,3,4].includes(count%10)?'слова':'слов';
- $('wordCount').textContent=count+' '+words;
+
 }
 const paperSystem=matchMedia('(prefers-color-scheme: dark)');
 function paperTheme(){
@@ -79,6 +81,7 @@ $('paperTheme').onclick=()=>{
  paperTheme();
 };
 function paperMenu(open){
+ if(open)documentGuide.hide();
  $('paperMenu').hidden=!open;
  $('paperMore').setAttribute('aria-expanded',String(open));
 }
@@ -92,6 +95,7 @@ function paperTray(name){
 function setReading(on){
  const modal=$('noteModal');
  if(modal.classList.contains('reading')===on)return;
+ documentGuide.hide();
  paperMenu(false);paperTray();
  if(on){document.activeElement?.blur();getSelection()?.removeAllRanges()}
  modal.classList.toggle('reading',on);hideContentTools();
@@ -105,6 +109,7 @@ function setReading(on){
  window.AndroidAPI?.readingMode?.(on);
 }
 function dismissPaperControls(){
+ if(documentGuide.hide())return true;
  if(dismissContent())return true;
  if(!$('paperMenu').hidden)paperMenu(false);
  else if(!$('paperPanels').hidden)paperTray();
@@ -117,7 +122,7 @@ function openPaper(n){
  setReading(false);paperTheme();paperMenu(false);paperTray();
  paperStatus(n?'Сохранено ✓':'Новая заметка');
  paperStats(n);keepNoteEditorAboveKeyboard();
- $('paperScroll').scrollTop=0;
+ documentGuide.openNote(n);
  $('noteTitle').scrollLeft=0;
 }
 $('readPaper').onclick=async()=>{if(await flushEditor())setReading(true)};
