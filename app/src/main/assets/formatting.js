@@ -141,7 +141,7 @@ document.addEventListener('selectionchange',()=>{
 document.addEventListener('focusout',e=>{if(e.target.closest?.('#noteModal'))setTimeout(keepNoteEditorAboveKeyboard,120)});
 
 $('noteEditor').addEventListener('click',e=>{
- if(e.target.tagName==='IMG'){
+ if(e.target.tagName==='IMG'&&!$('noteModal').classList.contains('reading')){
    if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
    selectedEditorImage=e.target;selectedEditorImage.classList.add('selected-image');
    updateImageControls();
@@ -150,6 +150,7 @@ $('noteEditor').addEventListener('click',e=>{
  }
  rememberEditorSelection();
 });
+$('imageSize').onpointerdown=()=>textHistory.before();
 $('imageSize').oninput=e=>{
  if(selectedEditorImage){
    selectedEditorImage.style.width=e.target.value+'%';
@@ -171,52 +172,3 @@ function focusChecklistText(text){
  sel.removeAllRanges();sel.addRange(range);
  $('noteEditor').focus();rememberEditorSelection();
 }
-function insertImageFile(file){
- if(!file)return;
- if(!file.type.startsWith('image/')){toast('Это не изображение');return}
- if(file.size>15*1024*1024){toast('Фото слишком большое (максимум 15 МБ)');return}
- const reader=new FileReader();
- pendingFiles++;
- reader.onload=()=>{
-   const source=reader.result,image=new Image();
-   image.onload=()=>{
-     pendingFiles--;
-     const maxSide=1800,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
-     const canvas=document.createElement('canvas');
-     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-     const dataUrl=file.type==='image/png'?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',0.84);
-     const editor=$('noteEditor');editor.focus();
-     const img=document.createElement('img');img.src=dataUrl;img.alt=file.name;img.style.width='100%';
-     let range=null;const sel=window.getSelection();
-     if(savedEditorRange && editor.contains(savedEditorRange.startContainer))range=savedEditorRange.cloneRange();
-     else if(sel && sel.rangeCount && editor.contains(sel.anchorNode))range=sel.getRangeAt(0).cloneRange();
-     if(range){
-       range.deleteContents();range.insertNode(img);
-       const after=document.createElement('div');after.appendChild(document.createElement('br'));img.after(after);
-       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
-       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
-     }else{
-       editor.appendChild(img);
-       const after=document.createElement('div');after.appendChild(document.createElement('br'));editor.appendChild(after);
-       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
-       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
-     }
-     if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
-     selectedEditorImage=img;img.classList.add('selected-image');
-     updateImageControls();scheduleAutoSave();toast('Фотография вставлена в текст');
-   };
-   image.onerror=()=>{pendingFiles--;toast('Не удалось обработать фотографию')};image.src=source;
- };
- reader.onerror=reader.onabort=()=>{pendingFiles--;toast('Не удалось прочитать фотографию')};reader.readAsDataURL(file);
-}
-$('imageBtn').onclick=()=>{
- rememberEditorSelection();
- $('imageInput').click();
-};
-$('imageInput').onchange=e=>{
- const file=e.target.files && e.target.files[0];
- e.target.value='';
- insertImageFile(file);
-};

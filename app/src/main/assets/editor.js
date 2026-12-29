@@ -13,6 +13,10 @@ function requestClose(id){
  if(id!=='noteModal')return closeModal(id);
  return finishNote(false);
 }
+function removingLastObject(){
+ const previous=db.notes.find(n=>n.id===editingNote);
+ return previous && (previous.attachments?.length || /<(table|img|hr|pre|blockquote)\b/i.test(previous.bodyHtml||''));
+}
 function flushEditor(force=false){
  if(editorFlush)return editorFlush;
  if(pendingFiles){
@@ -21,8 +25,8 @@ function flushEditor(force=false){
  }
  clearTimeout(autoSaveTimer);
  if(!force&&!editorDirty)return Promise.resolve(true);
- if(!force&&!db.notes.some(n=>n.id===editingNote&&n.hiddenPhotoNote)&&!$('noteTitle').value.trim()&&!plainTextFromEditor()&&
-    !$('noteEditor').querySelector('img')&&!editorAttachments.length){
+ if(!force&&!removingLastObject()&&!db.notes.some(n=>n.id===editingNote&&n.hiddenPhotoNote)&&!$('noteTitle').value.trim()&&!plainTextFromEditor()&&
+    !$('noteEditor').querySelector('img,table,hr,pre,blockquote')&&!editorAttachments.length){
   if(editingNote)toast('Пустая правка не сохранена. Прежняя запись оставлена.');
   editorDirty=false;
   return Promise.resolve(true);
@@ -63,13 +67,6 @@ function restoreEditorSelection(){
    sel.removeAllRanges();sel.addRange(range);
  }
 }
-function renderAttachments(){
- $('attachmentList').innerHTML=editorAttachments.map((a,i)=>`<div class="attachment-chip"><span>📎</span><a href="${esc(a.data||'')}" download="${esc(a.name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(a.name)}</a><button type="button" data-remove-attachment="${i}">✕</button></div>`).join('');
- $('attachmentList').querySelectorAll('[data-remove-attachment]').forEach(b=>b.onclick=()=>{
-   editorAttachments.splice(Number(b.dataset.removeAttachment),1);
-   renderAttachments();scheduleAutoSave();
- });
-}
 function updateImageControls(){
  const slider=$('imageSize'), label=$('imageSizeValue'), controls=$('imageSizeControls');
  if(selectedEditorImage && selectedEditorImage.isConnected){
@@ -92,18 +89,19 @@ async function persistNote(silent=false){
  const revision=editorRevision;
  const title=$('noteTitle').value.trim();
  const htmlBody=paperBlocks.serialize($('noteEditor'));
+ const files=activeAttachments();
  const body=plainTextFromEditor();
- if(!title && !body && !$('noteEditor').querySelector('img') && !editorAttachments.length && !db.notes.some(x=>x.id===editingNote&&x.hiddenPhotoNote)){
+ if(!title && !body && !$('noteEditor').querySelector('img,table,hr,pre,blockquote') && !files.length && !removingLastObject() && !db.notes.some(x=>x.id===editingNote&&x.hiddenPhotoNote)){
   paperStatus(editingNote?'Пустая правка не сохранена':'Новая заметка');return false;
  }
  const now=Date.now();
  let n=editingNote?db.notes.find(x=>x.id===editingNote):null;
  if(!n){
-   n={id:uid(),folderId:pendingNewNoteFolderId!==undefined?pendingNewNoteFolderId:currentFolder,title,body,bodyHtml:htmlBody,attachments:editorAttachments.slice(),color:selectedNoteColor||'',createdAt:now,updatedAt:now};
+   n={id:uid(),folderId:pendingNewNoteFolderId!==undefined?pendingNewNoteFolderId:currentFolder,title,body,bodyHtml:htmlBody,attachments:files,color:selectedNoteColor||'',createdAt:now,updatedAt:now};
    db.notes.push(n);editingNote=viewingNote=n.id;pendingNewNoteFolderId=undefined;
  }else{
    if(!n.createdAt)n.createdAt=n.updatedAt||now;
-   Object.assign(n,{title,body,bodyHtml:htmlBody,attachments:editorAttachments.slice(),color:selectedNoteColor||'',updatedAt:now});
+   Object.assign(n,{title,body,bodyHtml:htmlBody,attachments:files,color:selectedNoteColor||'',updatedAt:now});
  }
  try{
    if(!await save())throw new Error();
@@ -144,30 +142,9 @@ function editNote(id=null,targetFolderId=undefined){
 
 $('noteTitle').addEventListener('input',scheduleAutoSave);
 
-$('attachBtn').onclick=()=>{
- rememberEditorSelection();
- $('fileInput').click();
-};
-$('fileInput').onchange=e=>{
- const files=Array.from(e.target.files||[]);e.target.value='';
- files.forEach(file=>{
-   // Images are always embedded inline, even if selected through the generic
-   // Android file picker. Only non-image documents become attachment chips.
-   if(file.type.startsWith('image/')){
-     insertImageFile(file);
-     return;
-   }
-   if(file.size>15*1024*1024){toast('Файл слишком большой (максимум 15 МиБ)');return}
-   const reader=new FileReader();
-   pendingFiles++;
-   reader.onerror=reader.onabort=()=>{pendingFiles--;toast('Не удалось прочитать файл')};
-   reader.onload=()=>{pendingFiles--;editorAttachments.push({name:file.name,type:file.type,data:reader.result,size:file.size});renderAttachments();scheduleAutoSave()};
-   reader.readAsDataURL(file);
- });
-};
 $('saveNote').onclick=async()=>{
  const title=$('noteTitle').value.trim(),body=plainTextFromEditor();
- if(!title&&!body&&!$('noteEditor').querySelector('img')&&!editorAttachments.length){toast('Добавь текст или файл');return}
+ if(!title&&!body&&!$('noteEditor').querySelector('img,table,hr,pre,blockquote')&&!editorAttachments.length&&!removingLastObject()){toast('Добавь текст или файл');return}
  return finishNote(true);
 };
 

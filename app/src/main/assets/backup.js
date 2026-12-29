@@ -17,10 +17,15 @@ async function makeBackup(){
   if(!storageReady||restoring)throw new Error('Хранилище недоступно');
   const snapshot=capture(db);
   await fillBackupPhotos(snapshot.photos);
+  for(const note of snapshot.notes)for(const item of note.attachments||[]){
+   if(!item.assetKey)continue;
+   item.data=await asDataURL(await documentBytes(item));
+   delete item.assetKey;
+  }
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.72',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.77',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -102,7 +107,7 @@ async function normalizeBackup(obj){
   checkBackup(!('inlineMediaParts' in note));
   checkBackup(note.folderId==null||folders.has(note.folderId));
   checkBackup(['title','body','bodyHtml'].every(k=>note[k]==null||typeof note[k]==='string'));
-  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
+  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&!('assetKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
   if(note.hiddenPhotoNote||note.photoId!=null)checkBackup(photos.has(note.photoId)&&(!photos.get(note.photoId).noteId||photos.get(note.photoId).noteId===note.id));
  }
  const linked=new Set();
@@ -155,6 +160,13 @@ $('backupFileInput').onchange=async e=>{
    return;
   }
   status.textContent='Сохранение и проверка фотографий…';
+  for(const note of restored.notes)for(const item of note.attachments||[]){
+   if(!item.assetId)continue;
+   const bytes=await documentBytes(item);
+   if(item.size!=null)checkBackup(bytes.size===item.size);
+   item.assetKey=await putDocumentAsset(bytes);
+   delete item.data;
+  }
   await commitSnapshot(restored);
   committed=true;
   db=restored;

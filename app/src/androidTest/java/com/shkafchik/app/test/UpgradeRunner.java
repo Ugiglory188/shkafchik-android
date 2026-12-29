@@ -209,6 +209,24 @@ public final class UpgradeRunner extends Instrumentation {
                         window.galleryComplete=copy.photos.every(p=>p.data===localStorage.testImage&&!p.mediaKey);
                         """);
                     await("window.galleryComplete===true");
+                    execute("""
+                        editNote();
+                        const photo = await (await fetch(localStorage.testImage)).blob();
+                        await importDocuments([new File([photo],'first.png',{type:'image/png'}),
+                            new File([photo],'second.png',{type:'image/png'}),
+                            new File(['android-check'],'sample.txt',{type:'text/plain'})],false);
+                        if(await finishNote(false))location.reload();
+                        """);
+                    await("storageReady && db.notes.some(n=>n.attachments?.some(a=>a.name==='sample.txt'))");
+                    execute("""
+                        const note=db.notes.find(n=>n.attachments?.some(a=>a.name==='sample.txt'));
+                        viewNote(note.id);
+                        window.docsOK=(await (await documentBytes(note.attachments[2])).text())==='android-check'
+                            && await asDataURL(await documentBytes(note.attachments[0]))===localStorage.testImage
+                            && AndroidAPI.startFile('check.txt','text/plain') && AndroidAPI.fileChunk('YWJj');
+                        AndroidAPI.finishFile('cancel');
+                        """);
+                    await("window.docsOK && textHost.querySelectorAll('figure img').length===2 && textHost.querySelector('img').naturalWidth>0");
                 } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);

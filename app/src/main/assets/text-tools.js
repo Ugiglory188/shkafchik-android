@@ -14,8 +14,11 @@ const textHistory=(()=>{
  }
  function snapshot(){
   const r=savedEditorRange;
-  return {html:textHost.innerHTML,top:$('paperScroll').scrollTop,
+  return {html:contentMarkup(),files:editorAttachments.slice(),top:$('paperScroll').scrollTop,
     start:r&&position(r.startContainer,r.startOffset),end:r&&position(r.endContainer,r.endOffset)};
+ }
+ function same(a,b){
+  return a?.html===b.html&&a.files.length===b.files.length&&a.files.every((file,i)=>file===b.files[i]);
  }
  function update(){
   for(const b of document.querySelectorAll('[data-history]')){
@@ -37,7 +40,7 @@ const textHistory=(()=>{
   if(skip)return;
   rememberEditorSelection();
   const state=snapshot();
-  if(past[past.length-1]?.html!==state.html)push(past,state);
+  if(!same(past[past.length-1],state))push(past,state);
   future.length=0;update();
  }
  function change(fn){
@@ -47,7 +50,7 @@ const textHistory=(()=>{
   typing=0;applying=true;
   try{fn()}finally{applying=false}
   rememberEditorSelection();
-  if(textHost.innerHTML!==old.html){
+  if(!same(old,snapshot())){
    push(past,old);future.length=0;update();scheduleAutoSave();
   }
   scheduleCaretFollow();
@@ -62,10 +65,12 @@ const textHistory=(()=>{
   typing=0;
   const current=snapshot();
   let state=stack.pop();
-  while(stack.length&&state.html===current.html)state=stack.pop();
-  if(state.html===current.html){update();return}
+  while(stack.length&&same(state,current))state=stack.pop();
+  if(same(state,current)){update();return}
   push(undo?future:past,current);
+  editorAttachments=state.files.slice();
   textHost.innerHTML=state.html;
+  renderAttachments();refreshContent();
   selectedEditorImage=null;updateImageControls();
   const range=new Range();
   try{range.setStart(...point(state.start));range.setEnd(...point(state.end))}

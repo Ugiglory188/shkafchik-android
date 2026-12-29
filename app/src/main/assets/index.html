@@ -159,6 +159,19 @@
  <div id="paperDock">
   <div id="paperStats"><span id="wordCount"></span><span id="paperTime"></span></div>
   <div id="imageSizeControls" hidden><label for="imageSize">Размер фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue"></span></div>
+  <div id="objectStrip" hidden>
+   <div id="pictureOps" hidden>
+    <button data-pic="zoom" aria-label="Увеличить"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3a7 7 0 1 0 .1 0M15 15l6 6M7 10h6m-3-3v6"/></svg></button>
+    <button data-pic="left" aria-label="Слева"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M3 8h10v8h-10Z"/></svg></button><button data-pic="center" aria-label="По центру"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M7 8h10v8h-10Z"/></svg></button><button data-pic="right" aria-label="Справа"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M11 8h10v8h-10Z"/></svg></button>
+    <button data-pic="caption">Подпись</button><button data-pic="up" aria-label="Выше">↑</button><button data-pic="down" aria-label="Ниже">↓</button><button data-pic="remove">Удалить</button>
+   </div>
+   <div id="tableOps" hidden>
+    <button data-table="row+">+ Строка</button><button data-table="col+">+ Столбец</button>
+    <input id="cellColor" type="color" aria-label="Цвет ячейки" value="#a6d5b6">
+    <button data-table="clear">Без цвета</button><button data-table="width">Ширина</button>
+    <button data-table="row-">− Строка</button><button data-table="col-">− Столбец</button><button data-table="remove">Удалить таблицу</button>
+   </div>
+  </div>
   <div id="editorToolbar">
    <div id="paperRow">
     <button data-cmd="bold" aria-label="Жирный"><b>B</b></button>
@@ -180,12 +193,14 @@
      <div class="formatRow"><button data-cmd="insertUnorderedList">• Список</button><button id="numberList">1. Номера</button><button id="checklistBtn">☑ Задачи</button></div>
      <div class="formatRow"><label for="startAt">Начать с</label><input type="number" inputmode="numeric" step="1" id="startAt" value="1"><button id="setStart">Применить</button></div>
     </div>
-    <div data-tray="add" hidden><button id="imageBtn">Фото</button><button id="attachBtn">Файл</button><button id="addDivider">Разделитель</button></div>
+    <div data-tray="add" hidden><button id="imageBtn"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3ZM3 16l5-5 5 5 3-3 5 5M15 8h1"/></svg>Фото</button><button id="newTable"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3ZM3 10h18M3 15h18M10 4v16"/></svg>Таблица</button><button id="attachBtn"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13l8-8a4 4 0 0 1 6 6L11 21a6 6 0 0 1-8-8l10-10M7 13a2 2 0 0 0 3 3l8-8"/></svg>Файл</button><button id="addDivider"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/></svg>Линия</button><button id="addQuote"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h6v7l-4 5M4 6v7h6M14 6h6v7l-4 5M14 6v7h6"/></svg>Цитата</button><button id="addLink"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3"/></svg>Ссылка</button><button id="addCode"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Код</button></div>
    </div>
   </div>
  </div>
+ <div id="objectDialog" hidden><form id="objectForm"><strong id="objectTitle"></strong><div id="objectFields"></div><div><button type="button" id="objectCancel">Отмена</button><button type="submit">Готово</button></div></form></div>
+ <div id="original" hidden><img alt="Фото"><div><button data-zoom="out">−</button><button data-zoom="in">+</button><button data-zoom="save">Сохранить</button><button data-zoom="close">Закрыть</button></div></div>
  <button id="exitReading" aria-label="Выйти из чтения"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
- <input id="imageInput" type="file" accept="image/*" hidden><input id="fileInput" type="file" multiple hidden>
+ <input id="imageInput" type="file" accept="image/*" multiple hidden><input id="fileInput" type="file" multiple hidden>
 </div></div>
 <div class="modal-wrap" id="noteColorModal"><div class="modal note-color-modal">
  <h3>Цвет заметки</h3>
@@ -270,7 +285,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.75';
+ let version='0.2.77';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -312,6 +327,7 @@ const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setT
 <script src="formatting.js"></script>
 <script src="paper.js"></script>
 <script src="text-tools.js"></script>
+<script src="content.js"></script>
 <script>
 let moveTarget=null;
 function openMoveDialog(type,id){
