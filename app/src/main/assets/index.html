@@ -289,7 +289,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.79';
+ let version='0.2.80';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -306,7 +306,7 @@ const iconGroups={
 };
 let currentFolder=null, editingFolder=null, editingNote=null, viewingNote=null, selectedIcon='📁',selectedColor=colors[2],activeIconTab='Все',trashMode=false,allMode=false;
 let selectedNoteColor='';
-let layoutEditing=false,layoutBeforeSnapshot=null,activePhotoId=null,photoReplaceTarget=null;
+let layoutEditing=false,layoutDraft=null,activePhotoId=null,photoReplaceTarget=null;
 </script>
 <script src="storage.js"></script>
 <script src="photos.js"></script>

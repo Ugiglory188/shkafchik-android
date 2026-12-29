@@ -1,4 +1,5 @@
 function render(){
+ abortHomeGesture?.();
  renderBreadcrumb();
  const {q,folders,notes}=filterHomeEntries();
  const foldersHeading=$('foldersHeading').parentElement;
@@ -99,7 +100,7 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutModeButton').title=layoutEditing?'Завершить изменение расположения':'Изменить расположение';
  $('layoutModeButton').classList.toggle('active',layoutEditing);
  $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
- if(layoutEditing)bindHomeDrag();
+ if(layoutEditing)addFolderResizeGrips();
  $('fab').textContent='＋ Создать';$('fab').onclick=()=>showCreateChoices();
 }
 // Keep one set of gesture handlers, independent of the number of notes.
@@ -183,9 +184,6 @@ $('createNoteChoice').onclick=()=>{closeModal('createChoiceModal');editNote()};
 $('createPhotoChoice').onclick=()=>{closeModal('createChoiceModal');photoReplaceTarget=null;$('homePhotoInput').value='';$('homePhotoInput').click()};
 $('cancelCreateChoice').onclick=()=>closeModal('createChoiceModal');
 
-
-function currentHomeOrder(){return db.homeOrder[currentFolder||'root']||[]}
-
 function homeItemSize(el){
  if(el.dataset.photo)return {
   w:el.classList.contains('size-2')||el.classList.contains('size-4')?2:1,
@@ -197,10 +195,10 @@ function homeKey(){return currentFolder||'root'}
 function getHomeItems(){
  return [...$('folderGrid').querySelectorAll('[data-layout-item]')].map(el=>({el,key:el.dataset.layoutItem,...homeItemSize(el)}));
 }
-function homeFits(occ,col,row,w,h,ignoreKey=null){
- if(col<1||col+w-1>3||row<1)return false;
+function homeFits(occ,col,row,w,h){
+ if(!Number.isInteger(col)||!Number.isInteger(row)||col<1||col+w-1>3||row<1)return false;
  for(let y=row;y<row+h;y++)for(let x=col;x<col+w;x++){
-  const k=occ[y+':'+x];if(k&&k!==ignoreKey)return false;
+  if(occ[y+':'+x])return false;
  }
  return true;
 }
@@ -232,191 +230,180 @@ function homePositions(items){
  });
  return pos;
 }
-function nearestHomeCell(occ,w,h,fromCol=1,fromRow=1,maxRows=120){
- // Search outward from the displaced object's previous cell, rather than
- // sending every collision back to the top of the grid.
- const candidates=[];
- for(let row=1;row<=maxRows;row++){
-  for(let col=1;col<=4-w;col++){
-   if(!homeFits(occ,col,row,w,h))continue;
-   const distance=Math.abs(col-fromCol)+Math.abs(row-fromRow);
-   candidates.push({col,row,distance});
-  }
- }
- candidates.sort((a,b)=>a.distance-b.distance||a.row-b.row||a.col-b.col);
- return candidates[0]?{col:candidates[0].col,row:candidates[0].row}:{col:1,row:maxRows+1};
-}
-function placeItem(key,col,row){
- const items=getHomeItems();
- const moving=items.find(it=>it.key===key);
- if(!moving)return;
- col=Math.max(1,Math.min(4-moving.w,Math.round(Number(col)||1)));
- row=Math.max(1,Math.round(Number(row)||1));
- const current=homePositions(items),occ={},next={};
- const oldRects=new Map(items.filter(it=>it.key!==key).map(it=>[it.key,it.el.getBoundingClientRect()]));
- // Reserve the requested destination first. Objects in that footprint are
- // moved to the nearest available grid footprint; unrelated positions stay put.
- next[key]={col,row};
- occupyHome(occ,col,row,moving.w,moving.h,key);
- items.filter(it=>it.key!==key).forEach(it=>{
-  const p=current[it.key];
-  if(p&&homeFits(occ,p.col,p.row,it.w,it.h)){
-   next[it.key]={col:p.col,row:p.row};
-   occupyHome(occ,p.col,p.row,it.w,it.h,it.key);
-  }else{
-   const dest=nearestHomeCell(occ,it.w,it.h,p?.col||1,p?.row||1);
-   next[it.key]=dest;
-   occupyHome(occ,dest.col,dest.row,it.w,it.h,it.key);
-  }
- });
- db.homeSlots=db.homeSlots||{};
- db.homeSlots[homeKey()]=next;
- db.homeOrder=db.homeOrder||{};
- db.homeOrder[homeKey()]=items.map(it=>it.key);
- save();
- render();
- // FLIP-style motion for items displaced by the drop.
- const movedItems=getHomeItems();
- movedItems.forEach(it=>{
-  if(it.key===key||!oldRects.has(it.key))return;
-  const before=oldRects.get(it.key),after=it.el.getBoundingClientRect();
-  const dx=before.left-after.left,dy=before.top-after.top;
-  if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
-  it.el.style.transition='none';
-  it.el.style.transform=`translate(${dx}px,${dy}px)`;
-  it.el.getBoundingClientRect();
-  requestAnimationFrame(()=>{
-   it.el.style.transition='transform 240ms cubic-bezier(.2,.75,.25,1)';
-   it.el.style.transform='';
-   setTimeout(()=>{if(it.el.isConnected){it.el.style.transition='';it.el.style.transform=''}},270);
-  });
- });
+function setHomeCell(el,{col,row},w,h){
+ el.style.gridColumn=col+' / span '+w;
+ el.style.gridRow=row+' / span '+h;
 }
 function applyHomePositions(){
- const grid=$('folderGrid'),items=getHomeItems(),pos=homePositions(items);
- grid.style.gridAutoFlow='row';
- items.forEach(it=>{
-  const p=pos[it.key];it.el.style.gridColumn=`${p.col} / span ${it.w}`;
-  it.el.style.gridRow=`${p.row} / span ${it.h}`;
- });
+ if(layoutDraft?.widths.size){
+  for(const el of $('folderGrid').querySelectorAll('[data-folder]')){
+   const width=layoutDraft.widths.get(el.dataset.folder);
+   if(width)el.classList.toggle('wide',width===2);
+  }
+ }
+ const items=getHomeItems();
+ const positions=layoutDraft?.positions||homePositions(items);
+ for(const item of items){
+  if(positions[item.key])setHomeCell(item.el,positions[item.key],item.w,item.h);
+ }
 }
-function persistHomeOrder(){
- const items=getHomeItems(),pos=homePositions(items);
- db.homeSlots=db.homeSlots||{};
- db.homeSlots[homeKey()]=pos;
- db.homeOrder=db.homeOrder||{};
- db.homeOrder[homeKey()]=items.map(it=>it.key);
- save();
+function otherCells(items,key){
+ const occupied={};
+ for(const item of items){
+  if(item.key===key)continue;
+  const {col,row}=layoutDraft.positions[item.key];
+  occupyHome(occupied,col,row,item.w,item.h,item.key);
+ }
+ return occupied;
 }
-function bindHomeDrag(){
+function placeItem(key,col,row,width){
+ if(!layoutDraft||layoutDraft.saving)return false;
+ const items=getHomeItems(),item=items.find(it=>it.key===key);
+ if(!item)return false;
+ const w=width??item.w;
+ if(!homeFits(otherCells(items,key),col,row,w,item.h))return false;
+ layoutDraft.positions[key]={col,row};
+ if(width){
+  layoutDraft.widths.set(item.el.dataset.folder,width);
+  item.el.classList.toggle('wide',width===2);
+ }
+ setHomeCell(item.el,{col,row},w,item.h);
+ return true;
+}
+
+// Retain the last cell slightly beyond its midpoint to absorb finger jitter.
+function snapHomeAxis(value,previous){
+ return Math.abs(value-previous)<.58?previous:Math.round(value);
+}
+function edgeSpeed(top,bottom){
+ const distance=Math.min(top,innerHeight-bottom);
+ const proximity=Math.max(0,Math.min(1,1-distance/76));
+ return (top<innerHeight-bottom?-1:1)*620*proximity*proximity;
+}
+let abortHomeGesture=null;
+function addFolderResizeGrips(){
  const grid=$('folderGrid');
- let active=null,timer=null,dragging=false,resizing=false,pointerId=null,offsetX=0,offsetY=0,ghost=null,preview=null,startX=0,startY=0,resizeStartWidth=1;
- const stopTimer=()=>{if(timer){clearTimeout(timer);timer=null}};
- const removeListeners=()=>{
-  document.removeEventListener('pointermove',onMove,true);
-  document.removeEventListener('pointerup',onUp,true);
-  document.removeEventListener('pointercancel',onCancel,true);
- };
- const clear=()=>{
-  stopTimer();removeListeners();
-  if(active){active.el.classList.remove('dragging','resizing');active.el.style.visibility=''}
-  if(ghost)ghost.remove();
-  if(preview)preview.remove();
-  document.body.classList.remove('home-layout-dragging');
-  ghost=null;preview=null;active=null;dragging=false;resizing=false;pointerId=null;
- };
- const createGhost=(el,r)=>{
-  ghost=el.cloneNode(true);
-  ghost.removeAttribute('data-layout-item');ghost.removeAttribute('data-folder');ghost.removeAttribute('data-photo');
-  ghost.querySelectorAll('button').forEach(b=>b.remove());
-  ghost.querySelectorAll('img').forEach(img=>{img.loading='eager';img.decoding='sync';});
-  if(el.dataset.photo){
-   const ph=db.photos.find(x=>x.id===el.dataset.photo);
-   const img=ghost.querySelector('img');
-   if(img&&ph){displayPhoto(img,ph);img.style.cssText='display:block;width:100%;height:100%;object-fit:cover;pointer-events:none'}
+ for(const el of grid.querySelectorAll('[data-folder]')){
+  const handle=document.createElement('span');
+  handle.className='folder-resize-grip';
+  handle.setAttribute('aria-label','Изменить ширину папки');
+  el.append(handle);
+ }
+}
+function beginHomeGesture(event){
+ const el=event.target.closest('[data-layout-item]');
+ if(!layoutDraft||layoutDraft.saving||!el||abortHomeGesture)return;
+ const touch=event.type==='touchstart';
+ if(touch?event.touches.length!==1:event.pointerType==='touch'||event.button!==0)return;
+ const first=touch?event.touches[0]:event;
+ const grid=$('folderGrid'),key=el.dataset.layoutItem;
+ const origin=layoutDraft.positions[key],size=homeItemSize(el);
+ if(!origin)return;
+ const resize=!!event.target.closest('.folder-resize-grip');
+ const listeners=new AbortController();
+ const listen=(type,fn)=>window.addEventListener(type,fn,{capture:true,passive:false,signal:listeners.signal});
+ let x=first.clientX,y=first.clientY,frame,timer,drag=null;
+ function clear(){
+  clearTimeout(timer);cancelAnimationFrame(frame);listeners.abort();
+  abortHomeGesture=null;
+  if(!drag)return;
+  drag.preview.remove();
+  el.classList.remove('dragging');
+  el.style.transform='';
+  // Keep the viewport anchored if the last tile would shorten the document.
+  grid.style.minHeight=drag.keepHeight;
+ }
+ function update(time,scroll){
+  const d=drag;
+  const dx=x-first.clientX,dy=y-first.clientY;
+  const top=d.rect.top+dy;
+  const speed=resize||!scroll||Math.hypot(dx,dy)<5?0:edgeSpeed(top,top+d.rect.height);
+  if(speed){
+   // Keep empty rows reachable even when dragging the last tile.
+   const bounds=grid.getBoundingClientRect();
+   if(speed>0&&bounds.bottom<innerHeight+d.pitchY){
+    grid.style.minHeight=(bounds.height+2*d.pitchY)+'px';
+   }
+   d.remainder+=speed*Math.min(40,time-d.last)/1000;
+   const step=Math.trunc(d.remainder);
+   d.remainder-=step;
+   if(step)window.scrollBy(0,step);
   }
-  ghost.style.cssText=`position:fixed;z-index:99999;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.9;transform:none;box-shadow:0 12px 30px rgba(0,0,0,.24);border-radius:18px;outline:2px solid rgba(201,71,71,.55);will-change:left,top`;
-  document.body.appendChild(ghost);
-  preview=document.createElement('div');preview.className='layout-drop-preview';
-  grid.appendChild(preview);
- };
- const targetAt=(x,y)=>{
-  const r=grid.getBoundingClientRect(),cs=getComputedStyle(grid);
-  const gap=parseFloat(cs.columnGap)||10,rowGap=parseFloat(cs.rowGap)||10;
-  const cols=3,cellW=(r.width-gap*(cols-1))/cols;
-  const cellH=parseFloat(cs.gridAutoRows)||105;
-  const pitchX=cellW+gap,pitchY=cellH+rowGap;
-  const sz=homeItemSize(active.el);
-  const centerX=x-offsetX+ghost.offsetWidth/2;
-  const centerY=y-offsetY+ghost.offsetHeight/2;
-  let col=Math.floor((centerX-r.left)/pitchX)+1;
-  let row=Math.floor((centerY-r.top)/pitchY)+1;
-  col=Math.max(1,Math.min(cols-sz.w+1,col));row=Math.max(1,row);
-  return {col,row,w:sz.w,h:sz.h};
- };
- const showTarget=target=>{
-  if(!preview||!target)return;
-  preview.style.gridColumn=`${target.col} / span ${target.w}`;
-  preview.style.gridRow=`${target.row} / span ${target.h}`;
- };
- const onMove=e=>{
-  if(!active||e.pointerId!==pointerId)return;
-  if(resizing){
-   e.preventDefault();
-   const dx=e.clientX-startX;
-   const nextWidth=resizeStartWidth===1?(dx>22?2:1):(dx< -22?1:2);
-   active.el.classList.toggle('wide',nextWidth===2);
-   active.el.style.setProperty('--folder-cols',String(nextWidth));
-   active.el.style.gridColumn=`span ${nextWidth}`;
-   active.previewWidth=nextWidth;return;
+  d.last=time;
+  const shift=d.gridTop-grid.getBoundingClientRect().top;
+  if(resize){
+   d.w=size.w===1?(dx>22?2:1):(dx< -22?1:2);
+  }else{
+   el.style.transform='translate3d('+dx+'px,'+(dy+shift)+'px,0)';
+   d.col=snapHomeAxis(origin.col+dx/d.pitchX,d.col);
+   d.row=snapHomeAxis(origin.row+(dy+shift)/d.pitchY,d.row);
   }
-  if(!dragging){
-   // Ignore tiny touch jitter while the long-press timer is running.
-   if(Math.hypot(e.clientX-startX,e.clientY-startY)>34){stopTimer();clear()}
+  if(d.col===d.lastCol&&d.row===d.lastRow&&d.w===d.lastWidth)return;
+  d.lastCol=d.col;d.lastRow=d.row;d.lastWidth=d.w;
+  d.valid=homeFits(d.occupied,d.col,d.row,d.w,size.h);
+  d.preview.hidden=!d.valid;
+  if(d.valid)setHomeCell(d.preview,d,d.w,size.h);
+ }
+ function tick(time){
+  update(time,true);
+  frame=requestAnimationFrame(tick);
+ }
+ function start(){
+  if(!el.isConnected||!layoutDraft)return clear();
+  const css=getComputedStyle(grid);
+  const preview=document.createElement('div');
+  preview.className='layout-drop-preview';
+  drag={...origin,keepHeight:grid.style.minHeight,w:size.w,occupied:otherCells(getHomeItems(),key),preview,
+   rect:el.getBoundingClientRect(),gridTop:grid.getBoundingClientRect().top,
+   pitchX:parseFloat(css.gridTemplateColumns)+parseFloat(css.columnGap),
+   pitchY:parseFloat(css.gridAutoRows)+parseFloat(css.rowGap),
+   last:performance.now(),remainder:0};
+  if(!resize)el.classList.add('dragging');
+  grid.append(preview);
+  update(drag.last,false);
+  frame=requestAnimationFrame(tick);
+ }
+ function point(e){
+  return touch?Array.from(e.changedTouches).find(t=>t.identifier===first.identifier):
+   e.pointerId===first.pointerId?e:null;
+ }
+ function move(e){
+  const p=point(e);if(!p)return;
+  x=p.clientX;y=p.clientY;
+  if(!drag){
+   if(Math.hypot(x-first.clientX,y-first.clientY)>8)clear();
    return;
   }
+  if(!e.cancelable&&touch)return clear();
   e.preventDefault();
-  ghost.style.left=(e.clientX-offsetX)+'px';ghost.style.top=(e.clientY-offsetY)+'px';
-  active.target=targetAt(e.clientX,e.clientY);showTarget(active.target);
- };
- const onUp=e=>{
-  if(!active||e.pointerId!==pointerId)return;
-  e.preventDefault();stopTimer();
-  const key=active.key,target=active.target,wasDragging=dragging,wasResizing=resizing,previewWidth=active.previewWidth;
-  const oldPos=homePositions(getHomeItems())[key];
-  if(wasResizing&&previewWidth){const folder=db.folders.find(x=>x.id===active.el.dataset.folder);if(folder){folder.tileWidth=previewWidth;save()}}
-  clear();
-  if(wasDragging&&target)placeItem(key,target.col,target.row);
-  else if(wasResizing&&previewWidth){if(oldPos)placeItem(key,oldPos.col,oldPos.row);else render()}
- };
- const onCancel=()=>clear();
- grid.querySelectorAll('[data-layout-item]').forEach(el=>{
-  if(el.dataset.dragBound==='launcher-v3'||el.dataset.dragBound==='launcher-v4')return;
-  el.dataset.dragBound='launcher-v4';
-  el.addEventListener('contextmenu',e=>{if(layoutEditing){e.preventDefault();e.stopPropagation()}});
-  el.addEventListener('pointerdown',e=>{
-   if(!layoutEditing||e.target.closest('button'))return;
-   if(e.pointerType==='mouse'&&e.button!==0)return;
+ }
+ function end(e){
+  const p=point(e);if(!p)return;
+  if(drag){
    e.preventDefault();
-   const r=el.getBoundingClientRect(),isFolder=!!el.dataset.folder;
-   const folder=db.folders.find(x=>x.id===el.dataset.folder),currentWidth=folder&&Number(folder.tileWidth||1)===2?2:1;
-   const onResizeEdge=isFolder&&e.clientX>=r.right-26;
-   active={el,key:el.dataset.layoutItem,target:null};
-   pointerId=e.pointerId;offsetX=e.clientX-r.left;offsetY=e.clientY-r.top;startX=e.clientX;startY=e.clientY;
-   if(onResizeEdge){resizing=true;resizeStartWidth=currentWidth;el.classList.add('resizing')}
-   document.addEventListener('pointermove',onMove,true);
-   document.addEventListener('pointerup',onUp,true);
-   document.addEventListener('pointercancel',onCancel,true);
-   if(resizing)return;
-   timer=setTimeout(()=>{
-    timer=null;if(!active)return;
-    dragging=true;document.body.classList.add('home-layout-dragging');
-    el.classList.add('dragging');el.style.visibility='hidden';
-    createGhost(el,r);active.target=targetAt(startX,startY);showTarget(active.target);
-   },380);
-  },{passive:false});
- });
+   x=p.clientX;y=p.clientY;
+   update(performance.now(),false);
+   if(drag.valid&&placeItem(key,drag.col,drag.row,resize?drag.w:undefined)){
+    drag.keepHeight=Math.max(0,innerHeight-grid.getBoundingClientRect().top)+'px';
+   }
+  }
+  clear();
+ }
+ abortHomeGesture=clear;
+ listen(touch?'touchmove':'pointermove',move);
+ listen(touch?'touchend':'pointerup',end);
+ listen(touch?'touchcancel':'pointercancel',clear);
+ listen('blur',clear);
+ listen('pagehide',clear);
+ listen('resize',clear);
+ listen('touchstart',clear);
+ if(resize)start();
+ else timer=setTimeout(start,280);
 }
+$('folderGrid').addEventListener('touchstart',beginHomeGesture,{passive:true});
+$('folderGrid').addEventListener('pointerdown',beginHomeGesture);
+$('folderGrid').addEventListener('dragstart',e=>{if(layoutEditing)e.preventDefault()});
+
 let objectActionType=null,objectActionId=null;
 function openObjectActions(type,id){
  if(layoutEditing)return;
@@ -462,7 +449,7 @@ function runObjectAction(action){
  if(action==='edit'){if(note)viewNote(note.id);return}
  if(action==='move'){
   if(type==='note'){openMoveDialog('note',id);return}
-  if(photo){activePhotoId=id;currentFolder=photo.parentId??null;layoutEditing=true;render();toast('Перемести фотографию пальцем по сетке и нажми «Готово»')}return;
+  if(photo){activePhotoId=id;currentFolder=photo.parentId??null;startLayoutEditing()}return;
  }
  if(action==='color'&&note){openNoteColorPicker('workspaceNote',note.color||'#B7DDBB');return}
  if(action==='resize'&&photo){openPhotoActions(id);return}
@@ -473,28 +460,70 @@ function runObjectAction(action){
  }
 }
 
+function setLayoutMode(active){
+ layoutEditing=active;
+ for(const control of document.querySelectorAll('#breadcrumb,#searchBar,#searchToggle,#settingsBtn,#notesList,#fab,.bottom')){
+  control.inert=layoutEditing;
+ }
+ render();
+}
 function startLayoutEditing(){
- if(layoutEditing)return;
- layoutBeforeSnapshot={
-  homeSlots:JSON.parse(JSON.stringify(db.homeSlots||{})),
-  homeOrder:JSON.parse(JSON.stringify(db.homeOrder||{})),
-  folderWidths:db.folders.map(f=>[f.id,f.tileWidth||1]),
-  photoSizes:db.photos.map(p=>[p.id,p.size||1])
- };
- layoutEditing=true;render();toast('Перетаскивай объекты и нажми «Готово»');
+ if(layoutEditing||!storageReady)return;
+ if(allMode||$('searchInput').value.trim()||$('musicScreen').classList.contains('visible')||$('calendarScreen').classList.contains('visible')){
+  toast('Открой папку или главный экран без поиска');return;
+ }
+ setLayoutMode(true);
+ layoutDraft={positions:homePositions(getHomeItems()),widths:new Map(),saving:false};
+ toast('Удерживай объект и перетаскивай. Для сохранения нажми «Готово»');
 }
-function finishLayoutEditing(){
- if(!layoutEditing)return;
- layoutEditing=false;layoutBeforeSnapshot=null;persistHomeOrder();render();toast('Расположение сохранено');
+function leaveLayout(){
+ abortHomeGesture?.();
+ layoutDraft=null;
+ $('folderGrid').style.minHeight='';
+ closeModal('layoutCancelConfirmModal');
+ setLayoutMode(false);
 }
-function requestCancelLayoutEditing(){if(layoutEditing)openModal('layoutCancelConfirmModal')}
+async function finishLayoutEditing(){
+ if(!layoutDraft||layoutDraft.saving)return;
+ abortHomeGesture?.();
+ layoutDraft.saving=true;
+ const key=homeKey(),slots=db.homeSlots,order=db.homeOrder;
+ const originals=[];
+ for(const folder of db.folders){
+  if(!layoutDraft.widths.has(folder.id))continue;
+  originals.push([folder,folder.tileWidth]);
+  folder.tileWidth=layoutDraft.widths.get(folder.id);
+ }
+ db.homeSlots={...slots,[key]:{...slots?.[key],...layoutDraft.positions}};
+ db.homeOrder={...order,[key]:getHomeItems().map(item=>item.key)};
+ let saved=false;
+ try{saved=await save()}catch(e){console.error('Layout save failed',e)}
+ if(!saved){
+  db.homeSlots=slots;db.homeOrder=order;
+  for(const [folder,width] of originals){
+   if(width===undefined)delete folder.tileWidth;
+   else folder.tileWidth=width;
+  }
+  layoutDraft.saving=false;
+  toast('Не удалось сохранить расположение. Повтори попытку');return;
+ }
+ leaveLayout();toast('Расположение сохранено');
+}
+function requestCancelLayoutEditing(){
+ if(!layoutDraft||layoutDraft.saving)return;
+ abortHomeGesture?.();
+ openModal('layoutCancelConfirmModal');
+}
 function cancelLayoutEditing(){
- if(!layoutBeforeSnapshot){layoutEditing=false;render();return}
- db.homeSlots=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeSlots));
- db.homeOrder=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeOrder));
- layoutBeforeSnapshot.folderWidths.forEach(([id,width])=>{const f=db.folders.find(x=>x.id===id);if(f)f.tileWidth=width});
- layoutBeforeSnapshot.photoSizes.forEach(([id,size])=>{const p=db.photos.find(x=>x.id===id);if(p)p.size=size});
- layoutEditing=false;layoutBeforeSnapshot=null;save();closeModal('layoutCancelConfirmModal');render();toast('Исходное расположение восстановлено');
+ if(!layoutDraft||layoutDraft.saving)return;
+ leaveLayout();toast('Исходное расположение восстановлено');
+}
+function handleLayoutBack(){
+ if(!layoutEditing)return false;
+ if(abortHomeGesture)abortHomeGesture();
+ else if($('layoutCancelConfirmModal').classList.contains('show'))closeModal('layoutCancelConfirmModal');
+ else requestCancelLayoutEditing();
+ return true;
 }
 $('layoutModeButton').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();
 $('layoutEditToggle').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();
