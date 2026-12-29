@@ -83,6 +83,81 @@ with sync_playwright() as pw:
     assert js("db.photos[0].data") == image and js("db.language") == "en"
     assert js("db.notes[0].id===db.photos[0].noteId")
     assert js("db.notes[1].body==='Привет' && db.folders[0].name==='Тест' && db.events[0].id==='event'")
+    # A home photo and its hidden note have one lifecycle, including in backups.
+    assert js("""async()=>{
+      db.photos[0].size=2;
+      db.homeSlots.root={'photo:p1':{col:2,row:4}};
+      db.notes[0].body='Подпись';
+      db.notes[0].attachments=[{name:'a.txt',data:'data:text/plain;base64,QQ=='}];
+      await save();
+      openObjectActions('photo','p1');
+      return await runObjectAction('delete');
+    }""")
+    page.reload()
+    page.wait_for_function("location.hash==='#app'")
+    assert js("""()=>{
+      renderTrash();
+      return db.trash.length===1 && db.trash[0].type==='photo'
+        && db.photos[0].deletedAt===db.notes[0].deletedAt
+        && !$('folderGrid').querySelector('[data-photo="p1"]')
+        && $('trashItems').querySelectorAll('[data-restore]').length===1;
+    }""")
+    copy = js("""async()=>{
+      window.AndroidAPI={saveBackup:(_,json)=>window.output=json};
+      await makeBackup();
+      return JSON.parse(window.output);
+    }""")
+    restore(copy, success=True)
+    assert js("""async()=>{
+      renderTrash();
+      await $('trashItems').querySelector('[data-restore]').onclick();
+      return !db.trash.length && !db.photos[0].deletedAt && !db.notes[0].deletedAt
+        && db.notes[0].body==='Подпись' && db.notes[0].attachments[0].name==='a.txt'
+        && db.photos[0].size===2 && db.homeSlots.root['photo:p1'].row===4;
+    }""")
+    assert js("""async()=>{
+      confirmNoteRemoval(db.photos[0].noteId);
+      await $('confirmDeleteNote').onclick();
+      const before=localStorage.shkafchik_db;
+      const write=Storage.prototype.setItem;
+      window.confirm=()=>true;
+      Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+      try{await $('emptyTrash').onclick()}finally{Storage.prototype.setItem=write}
+      return db.trash.length===1 && db.photos.length===1 && localStorage.shkafchik_db===before;
+    }""")
+    assert js("""async()=>{
+      const old=db.photos[0].deletedAt;
+      db.photos[0].parentId='folder';db.notes[0].folderId='folder';
+      editingFolder='folder';
+      await $('deleteContents').onclick();
+      await restoreTrash('folder','folder');
+      if(db.trash.length!==1||db.photos[0].deletedAt!==old)return false;
+      await restoreTrash('photo','p1');
+      await $('deleteContents').onclick();
+      await restoreTrash('folder','folder');
+      if(db.trash.length||db.photos[0].deletedAt||db.notes[0].deletedAt)return false;
+      await $('moveContents').onclick();
+      return db.photos[0].parentId===null && db.notes[0].folderId===null;
+    }""")
+    assert js("""async()=>{
+      activePhotoId='p1';
+      await $('removePhotoBtn').onclick();
+      const stamp=Date.now()-29*86400000;
+      db.photos[0].deletedAt=db.notes[0].deletedAt=db.trash.find(t=>t.type==='photo').deletedAt=stamp;
+      await cleanupTrash();
+      if(!db.photos.length)return false;
+      db.photos[0].deletedAt=db.notes[0].deletedAt=db.trash.find(t=>t.type==='photo').deletedAt=stamp-86400000;
+      await cleanupTrash();
+      return db.photos.length===0 && !db.notes.some(n=>n.photoId==='p1') && db.notes.some(n=>n.id==='note');
+    }""")
+    restore(copy, success=True)
+    assert js("""async()=>{
+      window.confirm=()=>true;
+      await $('emptyTrash').onclick();
+      return !db.photos.length && !db.trash.length && db.notes.length===1;
+    }""")
+    restore(backup, success=True)
+    print("PASS photo trash, restore, rollback, folders, expiration and purge")
     # A note with only an image, followed by an attachment above the localStorage quota.
     page.set_default_timeout(60000)
     js("""() => {

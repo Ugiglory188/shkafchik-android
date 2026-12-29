@@ -139,6 +139,13 @@ public final class UpgradeRunner extends Instrumentation {
                     await("!window.beforeReload && location.hash==='#app' && storageReady && db.notes[0].body==='Запись'");
                     verify();
                     if (format == 2) export(3);
+                    else {
+                        execute("window.pendingTrashReload=true;if(await trashPhoto('pic')) location.reload();");
+                        await("!window.pendingTrashReload && location.hash==='#app' && storageReady && db.trash.some(t=>t.type==='photo' && t.id==='pic') && db.photos[0].deletedAt===db.notes.find(n=>n.photoId==='pic').deletedAt && !restoring");
+                        execute("window.restoredPair=await restoreTrash('photo','pic');");
+                        await("window.restoredPair && !db.photos[0].deletedAt && !db.notes.find(n=>n.photoId==='pic').deletedAt");
+                        verify();
+                    }
                 } else if ("interrupt".equals(phase)) {
                     execute("""
                         const read=idbRequest;
