@@ -116,18 +116,22 @@ $('homePhotoInput').onchange=async e=>{
  if(added&&failed===0)toast(added===1?'Фотография добавлена':`Добавлено фотографий: ${added}`);
  else if(added)toast(`Добавлено: ${added}. Не удалось добавить: ${failed}`);
 };
-document.querySelectorAll('[data-photo-size]').forEach(b=>b.onclick=()=>{const ph=db.photos.find(x=>x.id===activePhotoId);if(!ph)return;ph.size=Number(b.dataset.photoSize);try{save();render();openPhotoActions(ph.id)}catch(e){toast('Не удалось сохранить размер')}});
-$('movePhotoBtn').onclick=()=>{
- if(!activePhotoId)return;
- const ph=db.photos.find(x=>x.id===activePhotoId);if(!ph)return;
- currentFolder=ph.parentId??null;
- closeModal('photoActionsModal');
- layoutEditing=true;render();
- toast('Перемести фотографию пальцем по сетке и нажми «Готово»');
-};
-$('replacePhotoBtn').onclick=()=>{photoReplaceTarget=activePhotoId;$('homePhotoInput').value='';$('homePhotoInput').click()};
-$('removePhotoBtn').onclick=async()=>{
- if(activePhotoId&&await trashPhoto(activePhotoId))closeModal('photoActionsModal');
+const sizeOptions=document.querySelectorAll('[data-photo-size]');
+sizeOptions.forEach(button=>button.onclick=()=>{
+ sizeOptions.forEach(option=>option.classList.toggle('selected',option===button));
+});
+$('applyPhotoSize').onclick=async function(){
+ const photo=db.photos.find(x=>x.id===activePhotoId);
+ const option=document.querySelector('[data-photo-size].selected');
+ if(!photo||!option)return;
+ const previous=photo.size;
+ this.disabled=true;
+ photo.size=Number(option.dataset.photoSize);
+ try{
+  if(!await save())throw new Error();
+  closeModal('photoActionsModal');render();
+ }catch(e){photo.size=previous;toast('Не удалось сохранить размер')}
+ finally{this.disabled=false}
 };
 
 $('closePhotoLightbox').onclick=()=>$('photoLightbox').classList.remove('show');$('photoLightbox').onclick=e=>{if(e.target===$('photoLightbox'))$('photoLightbox').classList.remove('show')};

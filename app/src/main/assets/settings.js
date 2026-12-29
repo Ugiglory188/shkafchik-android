@@ -1,4 +1,7 @@
 const translations={
+ 'Создать папку':'Create folder','Создать заметку':'Create note','Добавить фотографию':'Add photo',
+ 'Цвет и иконка':'Color and icon','Цвет':'Color','Размер':'Size','Заменить':'Replace','Готово':'Done',
+ 'Переместить':'Move','Удалить':'Delete','Фотография':'Photo',
  'Шкафчик':'Cabinet','Всё важное — в одном месте':'Everything important in one place',
  'Главная':'Home','Все заметки':'All notes','Музыка':'Music','В разработке':'Under development','Корзина':'Trash',
  'Мои папки':'My folders','Папки':'Folders','Заметки':'Notes',
@@ -61,10 +64,12 @@ function applyLanguage(){
  document.documentElement.lang=lang;
 }
 $('languageSelect').value=db.language||localStorage.getItem('shkafchik_language')||'ru';
-$('languageSelect').onchange=e=>{
- db.language=e.target.value;save();
+$('applySettings').onclick=()=>{
+ closeModal('settingsModal');
+ if(db.language===$('languageSelect').value)return;
+ db.language=$('languageSelect').value;save();
  applyLanguage();
- toast(e.target.value==='en'?'Language changed to English':'Язык изменён на русский');
+ toast(db.language==='en'?'Language changed to English':'Язык изменён на русский');
 };
 
 
@@ -87,21 +92,35 @@ function currentPickerColor(){
  return hslToHex(Number($('noteHue').value),Number($('noteSaturation').value),Number($('noteLightness').value));
 }
 function updateNoteColorPreview(){
- const c=currentPickerColor();$('noteColorPreview').style.background=c;
+ const c=currentPickerColor();if(paletteDraft)workspaceColor=c;$('noteColorPreview').style.background=c;
  $('noteColorPreview').title=c;
 }
-let sharedColorTarget='note';
+let sharedColorTarget='note',paletteDraft=null,workspaceColor=null;
+function commitWorkspaceColor(value){
+ if(sharedColorTarget==='folder'){
+  folderPaletteDraft=paletteDraft;selectedColor=value;renderPalette();
+ }else{
+  const note=db.notes.find(n=>n.id===objectActionId);
+  if(!note)return;
+  db.noteColors=paletteDraft;
+  note.color=value;note.updatedAt=Date.now();save();render();
+ }
+ closeModal('noteColorModal');
+}
 function getSharedColor(){
+ if(paletteDraft)return workspaceColor;
  if(sharedColorTarget==='folder')return selectedColor||'#399B68';
  if(sharedColorTarget==='event')return selectedEventColor&&selectedEventColor!=='none'?selectedEventColor:'#D69B45';
  return selectedNoteColor||'#B7DDBB';
 }
 function setSharedColor(value){
+ if(paletteDraft){workspaceColor=value;return}
  if(sharedColorTarget==='folder')selectedColor=value;
  else if(sharedColorTarget==='event')selectedEventColor=value;
  else selectedNoteColor=value;
 }
 function getSharedColorList(){
+ if(paletteDraft)return paletteDraft;
  if(sharedColorTarget==='folder')return db.folderColors;
  if(sharedColorTarget==='event')return db.eventColors;
  return db.noteColors;
@@ -121,26 +140,31 @@ function renderNoteColorPalette(){
  list.querySelectorAll('[data-remove-shared-color]').forEach(b=>b.onclick=e=>{
   e.stopPropagation();const i=Number(b.dataset.removeSharedColor);
   getSharedColorList().splice(i,1);
-  save();renderNoteColorPalette();
+  if(!paletteDraft)save();renderNoteColorPalette();
  });
 }
 function openNoteColorPicker(target='note',initial=null){
  sharedColorTarget=target;
+ paletteDraft=target==='folder'?[...folderPaletteDraft]:target==='workspaceNote'?[...(db.noteColors||[])]:null;
+ workspaceColor=initial||(target==='folder'?selectedColor:'#B7DDBB');
+ $('noteColorModal').classList.toggle('workspace',!!paletteDraft);
+ $('applyNoteColor').textContent=paletteDraft?'Готово':'Применить';
  const current=initial||getSharedColor();
  const v=hexToHsl(current);
  $('noteColorModal').querySelector('h3').textContent=target==='folder'?'Цвет папки':target==='event'?'Цвет напоминания':'Цвет заметки';
  $('clearNoteColor').textContent=target==='event'?'Без отметки':'Без цвета';
  $('noteHue').value=v.h;$('noteSaturation').value=v.s;$('noteLightness').value=Math.max(15,Math.min(92,v.l));
- updateNoteColorPreview();renderNoteColorPalette();openModal('noteColorModal');
+ updateNoteColorPreview();if(paletteDraft)workspaceColor=current;renderNoteColorPalette();openModal('noteColorModal');
 }
 ['noteHue','noteSaturation','noteLightness'].forEach(id=>$(id).addEventListener('input',updateNoteColorPreview));
 $('noteColorBtn').onclick=()=>openNoteColorPicker('note');
 $('addNoteColor').onclick=()=>{
  const c=currentPickerColor(),list=getSharedColorList();
- if(!list.includes(c)){list.push(c);save()}
+ if(!list.includes(c)){list.push(c);if(!paletteDraft)save()}
  setSharedColor(c);renderNoteColorPalette();updateNoteColorPreview();toast('Цвет добавлен в выбранные');
 };
 $('clearNoteColor').onclick=()=>{
+ if(paletteDraft)return commitWorkspaceColor(sharedColorTarget==='folder'?colors[2]:'');
  if(sharedColorTarget==='event')setSharedColor('none');
  else if(sharedColorTarget==='folder')setSharedColor(colors[2]);
  else setSharedColor('');
@@ -150,6 +174,7 @@ $('clearNoteColor').onclick=()=>{
  if(sharedColorTarget==='note')scheduleAutoSave();
 };
 $('applyNoteColor').onclick=()=>{
+ if(paletteDraft)return commitWorkspaceColor(workspaceColor);
  setSharedColor(currentPickerColor());
  if(sharedColorTarget==='folder')renderPalette();
  if(sharedColorTarget==='event')setEventColor(selectedEventColor);

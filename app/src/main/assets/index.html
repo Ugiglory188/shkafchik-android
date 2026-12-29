@@ -82,7 +82,7 @@
  <button class="secondary" id="deleteEvent" style="display:none;width:100%;margin-top:10px;color:#a45d5d">Удалить событие</button>
  <div class="event-notice">Напоминания отправляются через Android, пока «Шкафчик» открыт или работает в фоне. Если Android полностью остановит приложение, напоминание может не прийти.</div>
 </div></div>
-<div class="modal-wrap" id="settingsModal"><div class="modal">
+<div class="modal-wrap workspace" id="settingsModal"><div class="modal">
  <h3>Настройки</h3>
  <div class="settings-section language-section">
   <div class="settings-title">Язык приложения</div>
@@ -112,24 +112,19 @@
   <input type="file" id="backupFileInput" accept=".json,application/json" hidden>
   <div class="backup-status" id="backupStatus">Рекомендуем периодически сохранять резервную копию в отдельное место.</div>
  </div>
- <div class="actions"><button class="secondary" data-close="settingsModal">Закрыть</button></div>
+ <div class="actions"><button class="secondary" id="applySettings">Готово</button></div>
 </div></div>
-<div class="modal-wrap" id="createChoiceModal"><div class="modal" style="max-width:420px">
+<div class="modal-wrap workspace" id="createChoiceModal"><div class="modal" style="max-width:420px">
  <h3>Что создаём?</h3>
- <div class="create-options">
-  <button class="create-option" id="createFolderChoice"><span class="create-option-icon create-folder-icon">📁</span><span><b>Новую папку</b><small>Для заметок и других папок</small></span><span class="create-arrow">›</span></button>
-  <button class="create-option" id="createNoteChoice"><span class="create-option-icon create-note-icon">📝</span><span><b>Новую заметку</b><small>Записать мысль или важную информацию</small></span><span class="create-arrow">›</span></button>
-  <button class="create-option" id="createPhotoChoice"><span class="create-option-icon create-photo-icon">🖼️</span><span><b>Фотографию</b><small>Добавить снимок из галереи</small></span><span class="create-arrow">›</span></button>
-
- </div>
+ <div class="workspace-list" id="creationList"></div>
  <div class="actions"><button class="secondary" id="cancelCreateChoice">Отмена</button></div>
 </div></div>
-<div class="modal-wrap" id="folderModal"><div class="modal">
+<div class="modal-wrap workspace" id="folderModal"><div class="modal">
  <h3 id="folderModalTitle">Новая папка</h3>
  <div class="field"><label for="folderName">Название папки</label><input id="folderName" maxlength="40" placeholder="Например, Дневник"></div>
  <div class="field"><label>Иконка</label><div class="icon-tabs" id="iconTabs"></div><div class="icon-grid" id="iconGrid"></div></div>
  <div class="field"><label>Цвет папки</label><div class="palette" id="palette"></div><div class="saved-color-list" id="folderSavedColors"></div><button type="button" class="custom-color-trigger" id="folderCustomColorBtn"><span class="custom-color-preview" id="folderCustomColorPreview"></span><span>Выбрать свой оттенок</span><span class="custom-color-arrow">›</span></button></div>
- <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Сохранить</button></div>
+ <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Готово</button></div>
 </div></div>
 <div class="modal-wrap" id="noteModal"><div class="modal sheet">
  <div id="paperTop">
@@ -235,40 +230,30 @@
  </div>
  <div class="actions"><button class="secondary" data-close="noteColorModal">Отмена</button><button class="primary" id="applyNoteColor">Применить</button></div>
 </div></div>
-<div class="modal-wrap" id="layoutCancelConfirmModal"><div class="modal" style="max-width:390px">
+<div class="modal-wrap workspace" id="layoutCancelConfirmModal"><div class="modal" style="max-width:390px">
  <h3>Отменить все изменения расположения?</h3>
  <p style="color:#777;font-size:13px;line-height:1.5">Все перемещения и изменения размеров, сделанные в этом режиме, будут отменены.</p>
  <div class="actions"><button class="secondary" id="layoutCancelContinue">Продолжить редактирование</button><button class="primary" id="layoutCancelConfirm">Отменить изменения</button></div>
 </div></div>
-<div class="modal-wrap" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
+<div class="modal-wrap workspace" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
  <div class="delete-confirm-symbol">♲</div>
  <h3>Переместить заметку в корзину?</h3>
  <p style="color:var(--muted);font-size:13px;line-height:1.5;margin:-7px 0 14px">Заметка будет перемещена в корзину. Её можно будет восстановить в течение 30 дней.</p>
  <div class="actions"><button class="secondary" data-close="deleteNoteConfirmModal">Отмена</button><button class="danger" id="confirmDeleteNote">В корзину</button></div>
 </div></div>
-<div class="modal-wrap" id="folderActionsModal"><div class="modal">
- <div class="sheet-handle"></div>
- <div class="folder-action-head"><div class="folder-action-symbol" id="folderActionIcon">📁</div><div><h3 id="folderActionName">Папка</h3><div class="folder-action-caption">Действия с папкой</div></div></div>
- <div class="folder-action-list">
-  <button class="folder-action-option" id="folderActionEdit"><span class="folder-action-emoji">✏️</span><span><b>Редактировать папку</b><small>Название и значок</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option" id="folderActionMove"><span class="folder-action-emoji">🔀</span><span><b>Переместить в другую папку</b><small>Выбрать новое расположение</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option" id="folderActionColor"><span class="folder-action-emoji">🎨</span><span><b>Изменить цвет</b><small>Выбрать цвет оформления</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option folder-action-delete" id="folderActionDelete"><span class="folder-action-emoji">🗑️</span><span><b>Удалить папку</b><small>Переместить папку в корзину</small></span><span class="folder-action-arrow">›</span></button>
- </div>
-</div></div>
-<div class="modal-wrap" id="objectActionsModal"><div class="modal">
+<div class="modal-wrap workspace" id="objectActionsModal"><div class="modal">
  <div class="sheet-handle"></div>
  <div class="folder-action-head"><div class="folder-action-symbol" id="objectActionIcon">📝</div><div><h3 id="objectActionName">Объект</h3><div class="folder-action-caption" id="objectActionCaption">Действия</div></div></div>
- <div class="folder-action-list" id="objectActionList"></div>
+ <div class="workspace-list" id="objectActionList"></div>
 </div></div>
-<div class="modal-wrap" id="moveModal"><div class="modal">
+<div class="modal-wrap workspace" id="moveModal"><div class="modal">
  <h3 id="moveModalTitle">Переместить</h3>
  <p id="moveModalHint" style="color:var(--muted);font-size:12px;line-height:1.5;margin:-7px 0 14px">Выбери папку, в которую нужно переместить элемент.</p>
  <div class="move-current" id="moveCurrent"></div>
  <div class="field"><label>Куда переместить</label><div id="moveDestinationList" class="move-destination-list" role="listbox" aria-label="Папки для перемещения"></div></div>
  <div class="actions"><button class="secondary" data-close="moveModal">Отмена</button><button class="primary" id="confirmMove">Переместить</button></div>
 </div></div>
-<div class="modal-wrap" id="confirmModal"><div class="modal">
+<div class="modal-wrap workspace" id="confirmModal"><div class="modal">
  <h3>Удалить папку?</h3><p style="color:#666;font-size:13px;line-height:1.5">Что сделать с её содержимым? Можно переместить заметки и вложенные папки в текущую папку. Сама папка попадёт в корзину.</p>
  <div class="actions"><button class="secondary" data-close="confirmModal">Отмена</button><button class="secondary" id="moveContents">Перенести содержимое</button><button class="danger" id="deleteContents">Удалить всё</button></div>
 </div></div>
@@ -295,7 +280,7 @@
 <div class="picker-overlay" id="eventDateWheel" aria-hidden="true"><div class="picker-card date-picker-card"><h3>Дата события</h3><div class="date-wheel-head"><span>День</span><span>Месяц</span><span>Год</span></div><div class="date-wheel-row"><div class="date-wheel-column" id="dateDayWheel"></div><div class="date-wheel-column" id="dateMonthWheel"></div><div class="date-wheel-column" id="dateYearWheel"></div></div><div class="picker-actions"><button type="button" class="secondary" id="cancelEventDate">Отмена</button><button type="button" class="primary" id="confirmEventDate">Готово</button></div></div></div>
 <div class="picker-overlay" id="customColorModal" aria-hidden="true"><div class="picker-card color-picker-card"><h3>Выберите цвет</h3><div class="color-preview-large" id="customColorPreview"></div><label class="color-range-label">Оттенок <span id="hueValue">180°</span></label><input type="range" id="colorHue" min="0" max="360" value="180"><label class="color-range-label">Насыщенность <span id="satValue">55%</span></label><input type="range" id="colorSat" min="0" max="100" value="55"><label class="color-range-label">Яркость <span id="lightValue">45%</span></label><input type="range" id="colorLight" min="8" max="92" value="45"><div class="picker-actions"><button type="button" class="secondary" id="cancelCustomColor">Отмена</button><button type="button" class="secondary" id="saveCustomColor">Сохранить цвет</button><button type="button" class="primary" id="confirmCustomColor">Установить</button></div></div></div>
 
-<div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">В корзину</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
+<div class="modal-wrap workspace" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Отмена</button><button class="primary" id="applyPhotoSize">Готово</button></div></div></div>
 <div class="photo-lightbox" id="photoLightbox"><button id="closePhotoLightbox" aria-label="Закрыть">×</button><img id="photoLightboxImg" alt="Фотография"></div>
 <script src="calendar-dates.js"></script>
 <script>
@@ -304,7 +289,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.78';
+ let version='0.2.79';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
