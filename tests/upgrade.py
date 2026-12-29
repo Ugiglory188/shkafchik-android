@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
 from web_assets import serve_app
@@ -29,11 +30,11 @@ def baseline(commit, digest, arg):
     return html
 
 
-def open_app(context, html, errors):
+def open_app(context, html, errors, asset=ROOT / ASSET):
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on("pageerror", lambda error: errors.append(str(error)))
-    serve_app(page, ROOT / ASSET, html)
+    serve_app(page, asset, html)
     page.goto(URL)
     page.wait_for_function("location.hash === '#app'")
     return page
@@ -76,10 +77,10 @@ def check_data(page, expected):
     assert page.evaluate("!JSON.parse(localStorage.shkafchik_db).photos[0].data")
 
 
-def run(browser, html, version, backup_format):
+def run(browser, html, version, backup_format, old_asset=ROOT / ASSET):
     context = browser.new_context()
     errors = []
-    old = open_app(context, html, errors)
+    old = open_app(context, html, errors, old_asset)
     backup = old.evaluate(SEED)
     assert backup["backupFormat"] == backup_format
     assert old.evaluate("Boolean(JSON.parse(localStorage.shkafchik_db).photos[0].mediaKey)") == (backup_format == 3)
@@ -136,4 +137,17 @@ if __name__ == "__main__":
         run(browser, baseline("db66f1fa3b489b0f220a99d38065e01be9e9aae4",
                               "0578182797aa08ab45e1efe15faedc843bccca1fecdd8d64ce78f46f3cd87d83", 3),
             "0.2.65", 3)
+        # Use the full previous asset set so old code never loads current scripts.
+        revision = "af8632a02b5229fe1deb4504be59b5e7b00a5346"
+        with TemporaryDirectory() as tmp:
+            old_asset = Path(tmp) / "index.html"
+            folder = str(Path(ASSET).parent)
+            paths = subprocess.check_output(
+                ["git", "ls-tree", "-r", "--name-only", revision, "--", folder],
+                cwd=ROOT, text=True)
+            for path in paths.splitlines():
+                if Path(path).parent == Path(folder) and path.endswith((".html", ".js", ".css")):
+                    (Path(tmp) / Path(path).name).write_bytes(subprocess.check_output(
+                        ["git", "show", f"{revision}:{path}"], cwd=ROOT))
+            run(browser, old_asset.read_bytes(), "0.2.72", 3, old_asset)
         browser.close()
