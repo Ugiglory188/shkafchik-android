@@ -1,4 +1,4 @@
-"""Upgrade a real 0.2.61 WebView page in a single isolated Chromium profile."""
+"""Upgrade previous WebView pages in a single isolated Chromium profile."""
 import hashlib
 import os
 from pathlib import Path
@@ -15,12 +15,16 @@ OLD_HASH = "6e839663ddb13ea34e12036fd461538946d146349c29d93323a095e51ca23ddf"
 URL = "http://localhost/index.html"
 
 
-def baseline():
-    if len(sys.argv) == 2:
-        html = Path(sys.argv[1]).read_bytes()
+NEXT_BASE = "098303b43e84633d0be72ec11954b8a50272ef8b"
+NEXT_HASH = "00d7812e83743256678083101be9fd4a12f8e5a93f8901d455e58e72992e9ca8"
+
+
+def baseline(commit, digest, arg):
+    if len(sys.argv) > arg:
+        html = Path(sys.argv[arg]).read_bytes()
     else:
-        html = subprocess.check_output(["git", "show", f"{BASE}:{ASSET}"], cwd=ROOT)
-    assert hashlib.sha256(html).hexdigest() == OLD_HASH, "Wrong 0.2.61 asset"
+        html = subprocess.check_output(["git", "show", f"{commit}:{ASSET}"], cwd=ROOT)
+    assert hashlib.sha256(html).hexdigest() == digest, f"Wrong baseline asset for {commit}"
     return html
 
 
@@ -43,7 +47,7 @@ SEED = """async () => {
   db.folders.push({id:'parent', parentId:null, name:'Дом'},
                   {id:'child', parentId:'parent', name:'Планы'});
   db.notes.push({id:'n', folderId:'child', title:'Тест', body:'Список',
-    bodyHtml:'<b>Список</b>', attachments:[{name:'test.png',data:image}],
+    bodyHtml:'<b>Список</b><img src="'+image+'" style="width: 40%;">Конец', attachments:[{name:'test.png',data:image}],
     createdAt:now,updatedAt:now});
   db.photos.push({id:'pic',parentId:null,name:'Кадр',data:image,size:1,createdAt:now});
   ensurePhotoNotes();
@@ -66,18 +70,19 @@ def check_data(page, expected):
       delete snapshot.language;
       return snapshot;
     }""")
-    assert actual == expected
+    assert actual == {k: v for k, v in expected.items() if k != "language"}
+    assert page.evaluate("!localStorage.shkafchik_db.includes('base64,')")
     assert page.evaluate("document.documentElement.lang") == "en"
     assert page.evaluate("!JSON.parse(localStorage.shkafchik_db).photos[0].data")
 
 
-def run(browser):
+def run(browser, html, version, backup_format):
     context = browser.new_context()
     errors = []
-    old = open_app(context, baseline(), errors)
+    old = open_app(context, html, errors)
     backup = old.evaluate(SEED)
-    assert backup["backupFormat"] == 2
-    assert old.evaluate("!JSON.parse(localStorage.shkafchik_db).photos[0].mediaKey")
+    assert backup["backupFormat"] == backup_format
+    assert old.evaluate("Boolean(JSON.parse(localStorage.shkafchik_db).photos[0].mediaKey)") == (backup_format == 3)
     old.close()
 
     current = (ROOT / ASSET).read_bytes()
@@ -119,12 +124,13 @@ def run(browser):
     check_data(page, backup["data"])
     assert not errors, errors
     context.close()
-    print("PASS 0.2.61 upgrade, interrupted write, restart and legacy backup")
+    print(f"PASS {version} upgrade, interrupted write, restart and legacy backup")
 
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
         executable = os.getenv("CHROME_BIN") or shutil.which("chromium")
         browser = pw.chromium.launch(executable_path=executable)
-        run(browser)
+        run(browser, baseline(BASE, OLD_HASH, 1), "0.2.61", 2)
+        run(browser, baseline(NEXT_BASE, NEXT_HASH, 2), "0.2.62", 3)
         browser.close()

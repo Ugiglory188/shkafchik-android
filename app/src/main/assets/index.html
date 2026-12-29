@@ -737,7 +737,7 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.62';
+ let version='0.2.63';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -777,8 +777,79 @@ function idbRequest(store,method,value){
 // Keep each queued snapshot independent of subsequent edits. Images are immutable strings.
 let committedPhotos=new Map(), restoring=false, storageReady=false;
 function capture(source){
- const {photos,...metadata}=source;
- return {...JSON.parse(JSON.stringify(metadata)),photos:photos.map(p=>({...p}))};
+ const {photos,notes,...metadata}=source;
+ const copies=notes.map(n=>{
+  const copy={...n};
+  if(n.attachments)copy.attachments=n.attachments.map(file=>({...file}));
+  return copy;
+ });
+ return {...JSON.parse(JSON.stringify(metadata)),notes:copies,photos:photos.map(p=>({...p}))};
+}
+// Only persisted notes use references. The editor and portable JSON keep full data URLs.
+let committedNoteMedia=new Map();
+const inlineImage=/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+=*/gi;
+function packNotes(notes,staged,next){
+ function reference(data){
+  if(typeof data!=='string'||!data.startsWith('data:'))throw new Error('Некорректное вложение');
+  let key=next.get(data)||committedNoteMedia.get(data);
+  if(!key){
+   key='note:'+crypto.getRandomValues(new Uint32Array(4)).join('-');
+   staged.push({id:key,data});
+  }
+  next.set(data,key);
+  return key;
+ }
+ return notes.map(original=>{
+  const note={...original};
+  if(note.bodyHtml){
+   // Preserve markup verbatim, including image position, size and surrounding text.
+   const parts=[];
+   let offset=0;
+   for(const match of note.bodyHtml.matchAll(inlineImage)){
+    parts.push(note.bodyHtml.slice(offset,match.index),reference(match[0]));
+    offset=match.index+match[0].length;
+   }
+   if(parts.length){
+    parts.push(note.bodyHtml.slice(offset));
+    note.inlineMediaParts=parts;
+    delete note.bodyHtml;
+   }
+  }
+  if(note.attachments?.length){
+   note.attachments=note.attachments.map(({data,...file})=>({...file,fileMediaKey:reference(data)}));
+  }
+  return note;
+ });
+}
+async function unpackNotes(notes){
+ const cache=new Map();
+ async function read(key){
+  if(typeof key!=='string'||!key.startsWith('note:'))throw new Error('Некорректная ссылка');
+  if(cache.has(key))return cache.get(key);
+  const idb=await openPhotoDB();
+  const store=idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME);
+  const record=await idbRequest(store,'get',key);
+  if(!record?.data?.startsWith('data:'))throw new Error('Вложение не найдено');
+  cache.set(key,record.data);
+  committedNoteMedia.set(record.data,key);
+  return record.data;
+ }
+ for(const note of notes){
+  if('inlineMediaParts' in note){
+   const parts=note.inlineMediaParts.slice();
+   if(!Array.isArray(parts)||parts.length<3||parts.length%2!==1||!parts.every(p=>typeof p==='string'))
+    throw new Error('Повреждена разметка заметки');
+   for(let i=1;i<parts.length;i+=2)parts[i]=await read(parts[i]);
+   note.bodyHtml=parts.join('');
+   delete note.inlineMediaParts;
+  }
+  for(const file of note.attachments||[]){
+   if('fileMediaKey' in file){
+    file.data=await read(file.fileMediaKey);
+    delete file.fileMediaKey;
+   }
+  }
+ }
 }
 function writeMedia(idb,records,remove=[]){
  return new Promise((resolve,reject)=>{
@@ -806,7 +877,9 @@ async function commitSnapshot(snapshot){
   next.set(photo.id,{key,data});
   return {...photo,mediaKey:key};
  });
- const serialized=JSON.stringify({...snapshot,photos});
+ const nextFiles=new Map(),previousFiles=committedNoteMedia;
+ const notes=packNotes(snapshot.notes,staged,nextFiles);
+ const serialized=JSON.stringify({...snapshot,photos,notes});
  const previous=committedPhotos;
  let idb;
  if(staged.length){
@@ -825,9 +898,11 @@ async function commitSnapshot(snapshot){
   throw error;
  }
  committedPhotos=next;
+ committedNoteMedia=nextFiles;
  // Cleanup is best effort. A cleanup failure must never roll back a committed snapshot.
  const obsolete=[];
  for(const [id,p] of previous)if(next.get(id)?.key!==p.key)obsolete.push(p.key);
+ for(const [data,key] of previousFiles)if(!nextFiles.has(data))obsolete.push(key);
  if(obsolete.length){
   try{await writeMedia(await openPhotoDB(),[],obsolete)}catch(e){console.warn('Очистка отложена')}
  }
@@ -846,7 +921,9 @@ function save(){
  return photoWriteQueue;
 }
 async function initializePhotoStorage(){
- const legacy=db.photos.some(p=>p.data);
+ const legacy=db.photos.some(p=>p.data)||db.notes.some(n=>
+  n.attachments?.some(a=>a.data)||/data:image\//i.test(n.bodyHtml||''));
+ await unpackNotes(db.notes);
  for(const ph of db.photos){
   if(ph.data)continue;
   const idb=await openPhotoDB(),key=ph.mediaKey??ph.id;
@@ -855,7 +932,13 @@ async function initializePhotoStorage(){
   ph.data=saved.data;
   committedPhotos.set(ph.id,{key,data:ph.data});
  }
- if(legacy)await commitSnapshot(capture(db));
+ if(legacy){
+  try{await commitSnapshot(capture(db))}
+  catch(error){
+   // All original inline values remain available. Retry on the next save.
+   toast('Перенос вложений отложен. Проверь свободное место.');
+  }
+ }
  storageReady=true;
 }
 const formatDate=ts=>ts?new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
@@ -1215,7 +1298,7 @@ async function persistNote(silent=false){
  const title=$('noteTitle').value.trim();
  const htmlBody=$('noteEditor').innerHTML.trim();
  const body=plainTextFromEditor();
- if(!title && !body && !editorAttachments.length && !db.notes.some(x=>x.id===editingNote&&x.hiddenPhotoNote))return;
+ if(!title && !body && !$('noteEditor').querySelector('img') && !editorAttachments.length && !db.notes.some(x=>x.id===editingNote&&x.hiddenPhotoNote))return;
  const now=Date.now();
  let n=editingNote?db.notes.find(x=>x.id===editingNote):null;
  if(!n){
@@ -1643,7 +1726,7 @@ $('fileInput').onchange=e=>{
      insertImageFile(file);
      return;
    }
-   if(file.size>1200000){toast('Файл '+file.name+' слишком большой для этой версии');return}
+   if(file.size>15*1024*1024){toast('Файл слишком большой (максимум 15 МиБ)');return}
    const reader=new FileReader();
    reader.onload=()=>{editorAttachments.push({name:file.name,type:file.type,data:reader.result,size:file.size});renderAttachments();scheduleAutoSave()};
    reader.readAsDataURL(file);
@@ -1651,7 +1734,7 @@ $('fileInput').onchange=e=>{
 };
 $('saveNote').onclick=async()=>{
  const title=$('noteTitle').value.trim(),body=plainTextFromEditor();
- if(!title&&!body&&!editorAttachments.length){toast('Добавь текст или файл');return}
+ if(!title&&!body&&!$('noteEditor').querySelector('img')&&!editorAttachments.length){toast('Добавь текст или файл');return}
  clearTimeout(autoSaveTimer);
  if(!await persistNote(false))return;
  closeModal('noteModal');render();toast('Заметка сохранена');
@@ -2597,7 +2680,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.62',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.63',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -2676,9 +2759,10 @@ async function normalizeBackup(obj){
  }
  for(const event of result.events)checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
  for(const note of result.notes){
+  checkBackup(!('inlineMediaParts' in note));
   checkBackup(note.folderId==null||folders.has(note.folderId));
   checkBackup(['title','body','bodyHtml'].every(k=>note[k]==null||typeof note[k]==='string'));
-  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
+  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
   if(note.hiddenPhotoNote||note.photoId!=null)checkBackup(photos.has(note.photoId)&&(!photos.get(note.photoId).noteId||photos.get(note.photoId).noteId===note.id));
  }
  const linked=new Set();
@@ -2742,7 +2826,7 @@ function cleanupTrash(){let cutoff=Date.now()-30*86400000;let old=db.trash.filte
  try{await initializePhotoStorage();}
  catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
  if(storageReady){cleanupTrash();startReminderScanner()}
- else alert('Не удалось загрузить фотографии. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
+ else alert('Не удалось загрузить фотографии или вложения. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
  render();history.replaceState({shkafchik:navSnapshot()},'','#app');
 })();
 </script>
