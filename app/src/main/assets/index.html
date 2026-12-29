@@ -61,7 +61,8 @@ body.home-layout-dragging{overflow:hidden;touch-action:none;-webkit-user-select:
 .photo-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px}
 .photo-lightbox.show{display:flex}.photo-lightbox img{max-width:100%;max-height:85dvh;object-fit:contain;border-radius:8px}.photo-lightbox button{position:absolute;top:calc(18px + env(safe-area-inset-top));right:18px;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:42px;height:42px;font-size:24px}
 .empty{border:1px dashed #d8d8d4;border-radius:16px;padding:23px 14px;text-align:center;color:var(--muted);font-size:13px}
-.notes{display:grid;gap:5px}.note{background:var(--surface);border-radius:11px;padding:10px 12px;display:flex;align-items:center;gap:9px;box-shadow:0 1px 5px rgba(0,0,0,.025);border:0;text-align:left;width:100%;min-height:58px}.note-content{min-width:0;flex:1}.note-title{font-weight:650;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note-preview{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}.note-date{font-size:10px;color:#92928e;margin-top:7px;line-height:1.3;letter-spacing:.01em}.pin-btn{border:0;background:transparent;color:#999;font-size:17px;padding:5px;min-width:30px}.pin-btn.pinned{color:#c18b27}
+.notes{display:grid;gap:5px}
+.note{background:var(--surface);border-radius:11px;padding:10px 12px;display:flex;align-items:center;gap:9px;box-shadow:0 1px 5px rgba(0,0,0,.025);border:0;text-align:left;width:100%;min-height:58px}.note-content{min-width:0;flex:1}.note-title{font-weight:650;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note-preview{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}.note-date{font-size:10px;color:#92928e;margin-top:7px;line-height:1.3;letter-spacing:.01em}.pin-btn{border:0;background:transparent;color:#999;font-size:17px;padding:5px;min-width:30px}.pin-btn.pinned{color:#c18b27}
 .bottom{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px max(18px,calc((100vw - 720px)/2)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;z-index:4}.nav{border:0;background:transparent;color:#888;font-size:11px;display:grid;gap:3px;justify-items:center;min-width:60px}.nav b{width:31px;height:34px;display:grid;place-items:center;font-size:20px;font-weight:500;line-height:1;box-sizing:border-box}.nav b svg{display:block;width:31px;height:34px;overflow:visible}.launch-home-icon,.launch-music-icon{width:31px!important;height:34px!important;display:grid;place-items:center;flex:0 0 34px}.launch-home-icon svg,.launch-music-icon svg{width:31px!important;height:34px!important}.nav.active{color:#222;font-weight:700}
 .launch-calendar-icon{box-sizing:border-box;width:28px;height:29px;border:1.7px solid currentColor;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden;line-height:1;padding-bottom:1px}
 .launch-calendar-icon:before{content:"";display:block;width:100%;height:6px;background:#d66b65;flex:0 0 6px}
@@ -737,7 +738,7 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.65';
+ let version='0.2.66';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -866,8 +867,13 @@ function writeMedia(idb,records,remove=[]){
 async function commitSnapshot(snapshot){
  const next=new Map(), staged=[];
  const photos=snapshot.photos.map(({data,mediaKey,...photo})=>{
-  if(!data||next.has(photo.id))throw new Error('Проверь фотографии');
   const prev=committedPhotos.get(photo.id);
+  if(next.has(photo.id))throw new Error('Повторяющаяся фотография');
+  if(!data){
+   if(!prev||prev.key!==mediaKey)throw new Error('Проверь фотографии');
+   next.set(photo.id,prev);
+   return {...photo,mediaKey};
+  }
   let key=prev?.key;
   if(!prev||prev.data!==data){
    // Never overwrite the image referenced by the current localStorage snapshot.
@@ -918,15 +924,106 @@ function save(){
   toast(err.name==='QuotaExceededError'?'Недостаточно места для сохранения':'Изменения не сохранены. Проверь свободное место.');
   return false;
  });
- return photoWriteQueue;
+ const pending=photoWriteQueue;
+ return pending.then(ok=>{
+  if(ok&&photoWriteQueue===pending)releaseStoredPhotos();
+  return ok;
+ });
+}
+// Keep small collections immediately available. For large ones, resolve the
+// persisted keys on demand without embedding every image in the grid markup.
+const eagerPhotoLimit=12;
+const photoRequests=new WeakMap();
+let gridObserver=null;
+async function readPhoto(photo){
+ if(photo.data)return photo.data;
+ const idb=await openPhotoDB();
+ const key=committedPhotos.get(photo.id)?.key;
+ if(!key||key!==photo.mediaKey)throw new Error('Не найдена ссылка на фото');
+ const record=await idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',key);
+ if(!record?.data)throw new Error('Фотография не найдена');
+ return record.data;
+}
+async function displayPhoto(img,photo){
+ const token={};
+ photoRequests.set(img,token);
+ img.removeAttribute('src');
+ try{
+  const data=photo.data||await readPhoto(photo);
+  if(photoRequests.get(img)===token)img.src=data;
+ }catch(error){
+  if(img.isConnected&&photoRequests.get(img)===token)toast('Не удалось загрузить фотографию');
+ }
+}
+function observePhotos(byId){
+ gridObserver?.disconnect();
+ gridObserver=null;
+ if(!byId.size)return;
+ if('IntersectionObserver' in window){
+  gridObserver=new IntersectionObserver((entries,observer)=>{
+   if(observer!==gridObserver)return;
+   for(const {target,isIntersecting} of entries){
+    if(isIntersecting)displayPhoto(target,byId.get(target.parentElement.dataset.photo));
+    else{
+     photoRequests.delete(target);
+     target.removeAttribute('src');
+    }
+   }
+  },{rootMargin:'360px 0px'});
+ }
+ for(const img of $('folderGrid').querySelectorAll('[data-photo] img')){
+  if(gridObserver)gridObserver.observe(img);
+  else displayPhoto(img,byId.get(img.parentElement.dataset.photo));
+ }
+}
+function releaseStoredPhotos(){
+ if(db.photos.length<=eagerPhotoLimit)return;
+ for(const photo of db.photos){
+  const stored=committedPhotos.get(photo.id);
+  if(stored&&photo.data&&stored.data===photo.data){
+   photo.mediaKey=stored.key;
+   delete photo.data;
+   delete stored.data;
+  }
+ }
+}
+async function fillBackupPhotos(photos){
+ // Read through one transaction so export cannot mix replacement generations.
+ const missing=photos.filter(p=>!p.data);
+ if(missing.length){
+  const idb=await openPhotoDB();
+  const store=idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME);
+  await Promise.all(missing.map(async p=>{
+   const record=await idbRequest(store,'get',p.mediaKey);
+   checkBackup(record?.data);
+   p.data=record.data;
+  }));
+ }
+ for(const p of photos){checkBackup(p.data);delete p.mediaKey}
 }
 async function initializePhotoStorage(){
  const legacy=db.photos.some(p=>p.data)||db.notes.some(n=>
   n.attachments?.some(a=>a.data)||/data:image\//i.test(n.bodyHtml||''));
  await unpackNotes(db.notes);
+ const deferred=db.photos.length>eagerPhotoLimit;
+ let keys;
+ if(deferred){
+  const idb=await openPhotoDB();
+  keys=await new Promise((resolve,reject)=>{
+   const request=idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME).getAllKeys();
+   request.onsuccess=()=>resolve(new Set(request.result));
+   request.onerror=()=>reject(request.error);
+  });
+ }
  for(const ph of db.photos){
   if(ph.data)continue;
   const idb=await openPhotoDB(),key=ph.mediaKey??ph.id;
+  if(deferred){
+   if(!keys.has(key))throw new Error('Фотография не найдена');
+   ph.mediaKey=key;
+   committedPhotos.set(ph.id,{key});
+   continue;
+  }
   const saved=await idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',key);
   if(!saved?.data)throw new Error('Фотография не найдена');
   ph.data=saved.data;
@@ -939,15 +1036,27 @@ async function initializePhotoStorage(){
    toast('Перенос вложений отложен. Проверь свободное место.');
   }
  }
+ releaseStoredPhotos();
  storageReady=true;
 }
-const formatDate=ts=>ts?new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const dateFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function formatDate(ts){
+ if(!ts)return '—';
+ const date=new Date(ts);
+ return Number.isFinite(+date)?dateFormat.format(date):'—';
+}
 const uid=()=>Math.random().toString(36).slice(2,10);
 // Every home photo is represented by one hidden note record. The image data stays
 // in db.photos only; the note stores a stable link to avoid duplicating large base64 data.
 function ensurePhotoNotes(target=db){
+ if(!target.photos.length)return;
+ const byId=new Map(),byPhoto=new Map();
+ for(const n of target.notes){
+  byId.set(n.id,n);
+  if(n.photoId)byPhoto.set(n.photoId,n);
+ }
  target.photos.forEach(ph=>{
-  let note=target.notes.find(n=>n.id===ph.noteId || n.photoId===ph.id);
+  let note=byId.get(ph.noteId)||byPhoto.get(ph.id);
   if(!note){
    note={id:uid(),photoId:ph.id,hiddenPhotoNote:true,folderId:ph.parentId??null,title:ph.name||'Фотография',body:'',bodyHtml:'',attachments:[],createdAt:ph.createdAt||Date.now(),updatedAt:ph.createdAt||Date.now()};
    target.notes.push(note);
@@ -1111,26 +1220,35 @@ function render(){
  const foldersHeading=$('foldersHeading').parentElement;
  const notesHeading=$('notesHeading').parentElement;
  $('foldersHeading').textContent=q?'Найденные папки':'Папки и фотографии';
- const photos=(!q&&!allMode)?db.photos.filter(ph=>ph.parentId===currentFolder&&!ph.deletedAt):[];
+ const photos=(!q&&!allMode)?db.photos.filter(ph=>(ph.parentId??null)===currentFolder&&!ph.deletedAt):[];
  const orderKey=currentFolder||'root';
  const savedOrder=Array.isArray(db.homeOrder[orderKey])?db.homeOrder[orderKey]:[];
+ const photoById=new Map(photos.map(p=>[p.id,p]));
+ const folderById=new Map(folders.map(f=>[f.id,f]));
+ const order=new Map(savedOrder.map((key,i)=>[key,i]));
+ const folderCounts=new Map(),noteCounts=new Map();
+ if(folders.length){
+  for(const f of db.folders)if(!f.deletedAt)folderCounts.set(f.parentId,(folderCounts.get(f.parentId)||0)+1);
+  for(const n of db.notes)if(!n.deletedAt&&!n.hiddenPhotoNote)noteCounts.set(n.folderId,(noteCounts.get(n.folderId)||0)+1);
+ }
  const combined=[...folders.map(f=>({type:'folder',id:f.id,createdAt:f.createdAt||0})),...photos.map(ph=>({type:'photo',id:ph.id,createdAt:ph.createdAt||0}))];
- combined.sort((a,b)=>{const ai=savedOrder.indexOf(a.type+':'+a.id),bi=savedOrder.indexOf(b.type+':'+b.id);if(ai>=0||bi>=0)return (ai<0?999999:ai)-(bi<0?999999:bi);return a.type===b.type?(a.createdAt-b.createdAt):(a.type==='folder'?-1:1)});
+ combined.sort((a,b)=>{const ai=order.get(a.type+':'+a.id)??-1,bi=order.get(b.type+':'+b.id)??-1;if(ai>=0||bi>=0)return (ai<0?999999:ai)-(bi<0?999999:bi);return a.type===b.type?(a.createdAt-b.createdAt):(a.type==='folder'?-1:1)});
  $('folderGrid').innerHTML=combined.map(item=>{
    if(item.type==='photo'){
-    const ph=photos.find(x=>x.id===item.id);if(!ph)return '';
-    return `<div class="photo-tile size-${[1,2,3,4].includes(Number(ph.size))?ph.size:1}" data-photo="${ph.id}" data-layout-item="photo:${ph.id}"><img src="${ph.data}" alt="${esc(ph.name||'Фотография')}" loading="lazy"></div>`;
+    const ph=photoById.get(item.id);if(!ph)return '';
+    return `<div class="photo-tile size-${[1,2,3,4].includes(Number(ph.size))?ph.size:1}" data-photo="${ph.id}" data-layout-item="photo:${ph.id}"><img decoding="async" alt="${esc(ph.name||'Фотография')}" loading="lazy"></div>`;
    }
-   const f=folders.find(x=>x.id===item.id);if(!f)return '';
-   const path=folderPath(f.id).map(x=>x.name);
+   const f=folderById.get(item.id);if(!f)return '';
+   const path=q?folderPath(f.id).map(x=>x.name):[];
    const location=path.length>1?'Главная › '+path.slice(0,-1).map(esc).join(' › '):'Главная';
-   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta">${db.folders.filter(x=>x.parentId===f.id&&!x.deletedAt).length} папок · ${db.notes.filter(x=>x.folderId===f.id&&!x.deletedAt&&!x.hiddenPhotoNote).length} заметок</div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
+   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta">${folderCounts.get(f.id)||0} папок · ${noteCounts.get(f.id)||0} заметок</div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
  }).join('');
  if(!q&&!allMode)applyHomePositions();
+ observePhotos(photoById);
  $('notesHeading').textContent=q?'Найденные заметки':(allMode?'Все заметки':'Заметки');
  notes.sort((a,b)=>(Number(!!b.pinned)-Number(!!a.pinned)) || ((b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)));
  $('notesList').innerHTML=notes.map(n=>{
-   const path=folderPath(n.folderId).map(x=>x.name);
+   const path=q?folderPath(n.folderId).map(x=>x.name):[];
    const location=path.length?'Главная › '+path.map(esc).join(' › '):'Главная';
    return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="background-color:${softNoteColor(n.color)}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc(n.title||'Без названия')}</span><span class="note-preview">${esc(n.body||'Пустая заметка')}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
  }).join('');
@@ -1198,23 +1316,40 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutModeButton').classList.toggle('active',layoutEditing);
  $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
  if(layoutEditing)bindHomeDrag();
- $('notesList').querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{if(!layoutEditing)viewNote(b.dataset.note)});
- // Long-press a note to open its actions (Edit / Delete).
- $('notesList').querySelectorAll('[data-note]').forEach(b=>{
-   let pressTimer=null, didLongPress=false;
-   const cancelPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
-   b.addEventListener('touchstart',()=>{didLongPress=false;pressTimer=setTimeout(()=>{
-     didLongPress=true;pressTimer=null;openObjectActions('note',b.dataset.note);
-   },550);},{passive:true});
-   b.addEventListener('touchend',cancelPress,{passive:true});
-   b.addEventListener('touchmove',cancelPress,{passive:true});
-   b.addEventListener('touchcancel',cancelPress,{passive:true});
-   b.addEventListener('contextmenu',e=>{e.preventDefault();didLongPress=true;openObjectActions('note',b.dataset.note);});
-   b.addEventListener('click',e=>{if(didLongPress){e.preventDefault();e.stopImmediatePropagation();didLongPress=false;}},true);
- });
- $('notesList').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{if(layoutEditing)return;let n=db.notes.find(x=>x.id===b.dataset.pin);n.pinned=!n.pinned;save();render()});
  $('fab').textContent='＋ Создать';$('fab').onclick=()=>showCreateChoices();
 }
+// Keep one set of gesture handlers, independent of the number of notes.
+function bindNoteList(list){
+ let timer,held;
+ const cancel=()=>clearTimeout(timer);
+ function actions(button){
+  cancel();
+  if(!layoutEditing&&button.isConnected&&held!==button){
+   held=button;
+   openObjectActions('note',button.dataset.note);
+  }
+ }
+ list.addEventListener('touchstart',event=>{
+  cancel();held=null;
+  const button=event.target.closest('[data-note]');
+  if(button)timer=setTimeout(()=>actions(button),550);
+ },{passive:true});
+ for(const type of ['touchend','touchmove','touchcancel'])list.addEventListener(type,cancel,{passive:true});
+ list.addEventListener('contextmenu',event=>{
+  const button=event.target.closest('[data-note]');
+  if(button){event.preventDefault();actions(button)}
+ });
+ list.addEventListener('click',event=>{
+  if(layoutEditing)return;
+  const button=event.target.closest('[data-note],[data-pin]');
+  if(!button)return;
+  if(held===button){held=null;event.preventDefault();return}
+  if(button.dataset.note){viewNote(button.dataset.note);return}
+  const note=db.notes.find(n=>n.id===button.dataset.pin);
+  if(note){note.pinned=!note.pinned;save();render()}
+ });
+}
+bindNoteList($('notesList'));
 let folderActionTarget=null;
 function folderMenu(id){
  const f=db.folders.find(x=>x.id===id);if(!f)return;
@@ -1389,7 +1524,8 @@ function editNote(id=null,targetFolderId=undefined){
  const linkedPhoto=n?.hiddenPhotoNote?db.photos.find(p=>p.id===n.photoId):null;
  const photoPreview=$('linkedPhotoEditorPreview');
  photoPreview.hidden=!linkedPhoto;
- photoPreview.innerHTML=linkedPhoto?`<img src="${linkedPhoto.data}" alt="${esc(linkedPhoto.name||'Фотография')}">`:'';
+ photoPreview.innerHTML=linkedPhoto?`<img alt="${esc(linkedPhoto.name||'Фотография')}">`:'';
+ if(linkedPhoto)displayPhoto(photoPreview.firstElementChild,linkedPhoto);
  selectedNoteColor=/^#[0-9a-fA-F]{6}$/.test(n?.color||'')?n.color:'';
  if(n?.bodyHtml){$('noteEditor').innerHTML=n.bodyHtml}
  else{$('noteEditor').innerHTML=esc(n?.body||'').replace(/\n/g,'<br>')}
@@ -1897,9 +2033,10 @@ function viewNote(id){
  $('viewTitle').textContent=n.title||linkedPhoto?.name||'Без названия';
  $('viewDates').innerHTML=`<div>Создана: <strong style="color:#555;font-weight:600">${formatDate(n.createdAt||n.updatedAt)}</strong></div><div>Изменена: <strong style="color:#555;font-weight:600">${formatDate(n.updatedAt||n.createdAt)}</strong></div>`;
  if(linkedPhoto){
-  const photoHtml=`<img src="${linkedPhoto.data}" alt="${esc(linkedPhoto.name||'Фотография')}" style="display:block;width:100%;height:auto;max-height:none;object-fit:contain;border-radius:14px">`;
+  const photoHtml=`<img alt="${esc(linkedPhoto.name||'Фотография')}" style="display:block;width:100%;height:auto;max-height:none;object-fit:contain;border-radius:14px">`;
   const textHtml=n.bodyHtml||(n.body?`<div>${esc(n.body).replace(/\n/g,'<br>')}</div>`:'');
   $('viewBody').innerHTML=photoHtml+(textHtml?`<div style="margin-top:12px;line-height:1.65;color:#555">${textHtml}</div>`:'');
+  displayPhoto($('viewBody').firstElementChild,linkedPhoto);
  }else if(n.bodyHtml)$('viewBody').innerHTML=n.bodyHtml;else $('viewBody').textContent=n.body||'Пустая заметка';
  $('viewAttachments').innerHTML=(n.attachments||[]).map(a=>`<a href="${a.data}" download="${esc(a.name)}">📎 ${esc(a.name)} · Скачать</a>`).join('');
  $('viewBody').querySelectorAll('input[type="checkbox"]').forEach(box=>{box.disabled=true;box.tabIndex=-1;});
@@ -2172,8 +2309,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanCalend
 window.addEventListener('focus',scanCalendarReminders);
 
 function eventOccursOn(ev,date){
- const base=new Date(ev.date+'T12:00:00'), target=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12);
- if(target<new Date(base.getFullYear(),base.getMonth(),base.getDate(),12))return false;
+ return occursAtNoon(ev,new Date(ev.date+'T12:00:00'),new Date(date.getFullYear(),date.getMonth(),date.getDate(),12));
+}
+function occursAtNoon(ev,base,target){
+ if(target<base)return false;
  const diff=Math.round((target-base)/86400000);
  if(ev.repeat==='daily')return true;
  if(ev.repeat==='weekly')return diff%7===0;
@@ -2187,9 +2326,30 @@ function renderCalendar(){
  const first=new Date(y,m,1),offset=(first.getDay()+6)%7,start=new Date(y,m,1-offset);
  const today=dayKey(new Date()),selected=dayKey(calendarSelected);
  const dates=Array.from({length:42},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));
+ // Index only the visible month and selected date. A note counts once per date.
+ const days=new Map();
+ for(const d of [...dates,calendarSelected]){
+  const noon=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);
+  days.set(dayKey(d),{noon,notes:[],events:[]});
+ }
+ for(const note of db.notes){
+  if(note.deletedAt||note.hiddenPhotoNote)continue;
+  const created=note.createdAt&&dayKey(new Date(note.createdAt));
+  const updated=note.updatedAt&&dayKey(new Date(note.updatedAt));
+  days.get(created)?.notes.push(note);
+  if(updated!==created)days.get(updated)?.notes.push(note);
+ }
+ for(const event of db.events){
+  if(!['daily','weekly','monthly','yearly'].includes(event.repeat)){
+   days.get(event.date)?.events.push(event);
+   continue;
+  }
+  const base=new Date(event.date+'T12:00:00');
+  for(const day of days.values())if(occursAtNoon(event,base,day.noon))day.events.push(event);
+ }
  $('calendarDays').innerHTML=dates.map(d=>{
-   const key=dayKey(d),dayNotes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote&&[n.createdAt,n.updatedAt].some(t=>t&&dayKey(new Date(t))===key));
-   const dayEvents=db.events.filter(ev=>eventOccursOn(ev,d));
+   const key=dayKey(d),dayNotes=days.get(key).notes;
+   const dayEvents=days.get(key).events;
    // Share ten slots across both rows, using free space from the shorter row.
    const visibleEventMarkers=dayEvents.filter(ev=>ev.color!=='none').slice(0,10-Math.min(5,dayNotes.length));
    const visibleNoteMarkers=dayNotes.slice(0,10-visibleEventMarkers.length);
@@ -2202,8 +2362,8 @@ function renderCalendar(){
    const [yy,mm,dd]=b.dataset.day.split('-').map(Number);calendarSelected=new Date(yy,mm-1,dd);calendarCursor=new Date(yy,mm-1,1);renderCalendar();
  });
  const key=dayKey(calendarSelected);
- const matches=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote&&[n.createdAt,n.updatedAt].some(t=>t&&dayKey(new Date(t))===key));
- const dayEvents=db.events.filter(ev=>eventOccursOn(ev,calendarSelected)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const matches=days.get(key).notes;
+ const dayEvents=days.get(key).events.sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  $('calendarDayNotes').innerHTML=`<div class="calendar-day-title">${calendarSelected.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</div>`+
  (dayEvents.length?dayEvents.map(ev=>`<button class="calendar-event" data-calendar-event="${ev.id}"><i class="event-dot" style="--event-color:${ev.color==="none"?"transparent":(/^#[0-9a-f]{6}$/i.test(ev.color||"")?ev.color:"#D69B45")}"></i><span class="event-main"><strong>${esc(ev.title)}</strong><small>${esc(ev.time||'Весь день')}${ev.repeat&&ev.repeat!=='none'?' · '+({daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[ev.repeat]):''}</small></span></button>`).join(''):'')+
  (matches.length?matches.map(n=>`<button class="calendar-note" data-calendar-note="${n.id}"><span>📝 ${esc(n.title||'Без названия')}</span><small>${n.updatedAt&&dayKey(new Date(n.updatedAt))===key?'Изменена':'Создана'}</small></button>`).join(''):'')+
@@ -2490,10 +2650,11 @@ $('openTrashSettings').onclick=()=>{closeModal('settingsModal');renderTrash();op
 function currentHomeOrder(){return db.homeOrder[currentFolder||'root']||[]}
 
 function homeItemSize(el){
- const photo=el.dataset.photo?db.photos.find(x=>x.id===el.dataset.photo):null;
- if(photo){const size=Number(photo.size||1);return size===2?{w:2,h:1}:size===3?{w:1,h:2}:size===4?{w:2,h:2}:{w:1,h:1};}
- const folder=el.dataset.folder?db.folders.find(x=>x.id===el.dataset.folder):null;
- return {w:folder&&Number(folder.tileWidth||1)===2?2:1,h:1};
+ if(el.dataset.photo)return {
+  w:el.classList.contains('size-2')||el.classList.contains('size-4')?2:1,
+  h:el.classList.contains('size-3')||el.classList.contains('size-4')?2:1
+ };
+ return {w:el.classList.contains('wide')?2:1,h:1};
 }
 function homeKey(){return currentFolder||'root'}
 function getHomeItems(){
@@ -2520,13 +2681,15 @@ function homePositions(items){
    occupyHome(occ,pos[it.key].col,pos[it.key].row,it.w,it.h,it.key);
   }
  });
- // Place only genuinely new items into the first available footprint, scanning row by row.
+ // Occupancy only increases. Earlier rejected cells cannot fit the same shape later.
+ const firstFree=new Map();
  items.forEach(it=>{
   if(pos[it.key])return;
-  let row=1,col=1,guard=0;
-  while(!homeFits(occ,col,row,it.w,it.h)&&guard++<10000){
-   col++;if(col>3){col=1;row++;}
-  }
+  const shape=it.w+'x'+it.h;
+  let cell=firstFree.get(shape)||0;
+  while(!homeFits(occ,cell%3+1,Math.floor(cell/3)+1,it.w,it.h))cell++;
+  firstFree.set(shape,cell+1);
+  const col=cell%3+1,row=Math.floor(cell/3)+1;
   pos[it.key]={col,row};
   occupyHome(occ,col,row,it.w,it.h,it.key);
  });
@@ -2633,7 +2796,7 @@ function bindHomeDrag(){
   if(el.dataset.photo){
    const ph=db.photos.find(x=>x.id===el.dataset.photo);
    const img=ghost.querySelector('img');
-   if(img&&ph){img.src=ph.data;img.style.cssText='display:block;width:100%;height:100%;object-fit:cover;pointer-events:none'}
+   if(img&&ph){displayPhoto(img,ph);img.style.cssText='display:block;width:100%;height:100%;object-fit:cover;pointer-events:none'}
   }
   ghost.style.cssText=`position:fixed;z-index:99999;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.9;transform:none;box-shadow:0 12px 30px rgba(0,0,0,.24);border-radius:18px;outline:2px solid rgba(201,71,71,.55);will-change:left,top`;
   document.body.appendChild(ghost);
@@ -2728,7 +2891,7 @@ function openObjectActions(type,id){
  const iconEl=$('objectActionIcon');
  iconEl.style.background=isPhoto?'#e9eef7':'#edf1e9';
  iconEl.style.color='#555';
- if(isPhoto&&item.data){iconEl.innerHTML='';const thumb=document.createElement('img');thumb.src=item.data;thumb.alt='';iconEl.appendChild(thumb)}
+ if(isPhoto){iconEl.innerHTML='';const thumb=document.createElement('img');displayPhoto(thumb,item);thumb.alt='';iconEl.appendChild(thumb)}
  else iconEl.textContent='📝';
  $('objectActionName').textContent=isPhoto?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
  $('objectActionCaption').textContent=isPhoto?'Действия с фотографией':'Действия с заметкой';
@@ -2765,7 +2928,7 @@ function runObjectAction(action){
   if(photo)return trashPhoto(photo.id);
  }
 }
-function openPhotoActions(id){const ph=db.photos.find(x=>x.id===id);if(!ph)return;activePhotoId=id;$('photoActionsTitle').textContent=ph.name||'Фотография';$('photoActionsPreview').src=ph.data;document.querySelectorAll('[data-photo-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.photoSize)===Number(ph.size||1)));openModal('photoActionsModal')}
+function openPhotoActions(id){const ph=db.photos.find(x=>x.id===id);if(!ph)return;activePhotoId=id;$('photoActionsTitle').textContent=ph.name||'Фотография';displayPhoto($('photoActionsPreview'),ph);document.querySelectorAll('[data-photo-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.photoSize)===Number(ph.size||1)));openModal('photoActionsModal')}
 function readAndCompressImage(file){return new Promise((resolve,reject)=>{if(!file||!file.type.startsWith('image/'))return reject(new Error('Выбери изображение'));const reader=new FileReader();reader.onerror=()=>reject(new Error('Не удалось прочитать фото'));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('Не удалось открыть фото'));img.onload=()=>{const max=900,scale=Math.min(1,max/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');if(!ctx)return reject(new Error('Не удалось подготовить фотографию'));ctx.drawImage(img,0,0,canvas.width,canvas.height);try{resolve(canvas.toDataURL('image/jpeg',.62))}catch(err){reject(new Error('Не удалось сжать фотографию'))}};img.src=reader.result};reader.readAsDataURL(file)})}
 $('addPhotoTop').onclick=()=>{photoReplaceTarget=null;$('homePhotoInput').value='';$('homePhotoInput').click()};
 $('homePhotoInput').onchange=async e=>{
@@ -2880,11 +3043,11 @@ async function makeBackup(){
  try{
   if(!storageReady||restoring)throw new Error('Хранилище недоступно');
   const snapshot=capture(db);
-  for(const p of snapshot.photos){checkBackup(p.data);delete p.mediaKey}
+  await fillBackupPhotos(snapshot.photos);
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.65',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.66',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');

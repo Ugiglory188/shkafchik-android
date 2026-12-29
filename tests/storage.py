@@ -300,7 +300,51 @@ with sync_playwright() as pw:
           return file.size;
         }""")
     page.wait_for_function("storageReady")
-    assert size>100*1024*1024 and js("db.photos.length===96 && db.photos.every(p=>p.data)")
+    assert size>100*1024*1024 and js("db.photos.length===96")
+    assert js("""async()=>{
+      const copy=capture(db);
+      await fillBackupPhotos(copy.photos);
+      return copy.photos.every(p=>p.data.length>1000000 && p.data===copy.photos[0].data && !p.mediaKey);
+    }""")
+    page.wait_for_function("document.querySelector('[data-photo=big0] img').naturalWidth>0")
+    assert js("document.querySelectorAll('#folderGrid img[src]').length<96")
+    page.locator('[data-photo=big95]').scroll_into_view_if_needed()
+    page.wait_for_function("document.querySelector('[data-photo=big95] img').naturalWidth>0")
+    page.wait_for_function("!document.querySelector('[data-photo=big0] img').hasAttribute('src')")
+    assert js("""async()=>{
+      const keys=db.photos.map(p=>p.mediaKey);
+      if(!await save())return false;
+      return db.photos.every((p,i)=>!p.data&&keys[i]===p.mediaKey);
+    }""")
+    # Distinguishable files verify ordering, hidden photos and non-visible preview paths.
+    gallery=dict(folders=[],notes=[],photos=[dict(id=f"tile{i}",data=other if i==17 else image,size=i%4+1) for i in range(30)])
+    restore(gallery,success=True)
+    assert js("trashPhoto('tile17')")
+    js("openPhotoActions('tile29')")
+    page.wait_for_function("$('photoActionsPreview').naturalWidth>0")
+    js("closeModal('photoActionsModal')")
+    js("viewNote(db.photos[28].noteId)")
+    page.wait_for_function("$('viewBody').querySelector('img').naturalWidth>0")
+    js("closeModal('viewModal')")
+    exported=js("""async()=>{
+      window.AndroidAPI={saveBackup:(_,json)=>window.output=json};
+      await makeBackup();
+      return JSON.parse(window.output);
+    }""")
+    assert [p["data"] for p in exported["data"]["photos"]]==[p["data"] for p in gallery["photos"]]
+    restore(exported,success=True)
+    assert js("restoreTrash('photo','tile17')")
+    assert js("readPhoto(db.photos[17])")==other
+    # Offscreen replacement must be durable without rewriting adjacent images.
+    assert js("""async()=>{
+      const old=db.photos[17].mediaKey,neighbor=db.photos[18].mediaKey;
+      db.photos[17].data=await readPhoto(db.photos[18]);
+      return await save() && db.photos[17].mediaKey!==old && db.photos[18].mediaKey===neighbor;
+    }""")
+    page.reload()
+    page.wait_for_function("storageReady")
+    assert js("readPhoto(db.photos[17])")==image
+    print("PASS deferred gallery, scroll, previews, backup, trash and replacement")
     print("Restored bytes:",size)
     assert not errors, errors
     print("PASS migration, export, validation, cancellation, rollback and v2/v3 restore")

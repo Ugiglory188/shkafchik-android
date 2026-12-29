@@ -192,6 +192,23 @@ public final class UpgradeRunner extends Instrumentation {
                     runOnMainSync(activity::onBackPressed);
                     await("!$('noteModal').classList.contains('show') && " +
                           "JSON.parse(localStorage.shkafchik_db).notes[0].title==='Последняя правка'");
+                    execute("""
+                        window.loadingGallery=true;
+                        for(let i=0;i<40;i++)db.photos.push({id:'extra'+i,parentId:null,
+                            data:localStorage.testImage,size:1,name:'Кадр '+i});
+                        ensurePhotoNotes();
+                        if(await save())location.reload();
+                        """);
+                    await("!window.loadingGallery && storageReady && db.photos.length===41 && location.hash==='#app'");
+                    await("document.querySelector('#folderGrid [data-photo] img')?.naturalWidth>0");
+                    execute("document.querySelector('[data-photo=extra39]').scrollIntoView()");
+                    await("document.querySelector('[data-photo=extra39] img').naturalWidth>0");
+                    execute("""
+                        const copy=capture(db);
+                        await fillBackupPhotos(copy.photos);
+                        window.galleryComplete=copy.photos.every(p=>p.data===localStorage.testImage&&!p.mediaKey);
+                        """);
+                    await("window.galleryComplete===true");
                 } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);
