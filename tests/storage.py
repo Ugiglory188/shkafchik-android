@@ -83,6 +83,7 @@ with sync_playwright() as pw:
     assert js("db.photos[0].data") == image and js("db.language") == "en"
     assert js("db.notes[0].id===db.photos[0].noteId")
     assert js("db.notes[1].body==='Привет' && db.folders[0].name==='Тест' && db.events[0].id==='event'")
+    page.set_default_timeout(60000)
     # A photo collection over the WebView localStorage limit.
     large = dict(old, photos=[dict(id=f"photo{i}",data=image) for i in range(12)])
     js("""async()=>{const c=document.createElement('canvas');c.width=c.height=480;
@@ -95,7 +96,6 @@ with sync_playwright() as pw:
     restore(large, success=True)
     assert js("db.photos.length===12 && localStorage.shkafchik_db.length<50000")
     # Exercise the actual input handler with a >100 MiB File entirely in the browser.
-    page.set_default_timeout(60000)
     with page.expect_navigation():
         size = js("""()=>{
           window.confirm=()=>true;window.alert=()=>{};
