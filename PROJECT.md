@@ -4,7 +4,7 @@
 
 ## Как найти актуальный код
 
-[Сценарий GitHub Actions](.github/workflows/build-apk.yml) распаковывает `shkafchik-android-starter.zip` в корень с заменой совпадающих файлов. Пути ниже относятся к содержимому архива. Отдельные файлы в корне могут быть старее. Версию сверяй по распакованному `app/build.gradle`.
+[Сценарий GitHub Actions](.github/workflows/build-apk.yml) запускает Gradle из корня репозитория. Версию сверяй по [app/build.gradle](app/build.gradle). Исходники лежат в [app/src/main](app/src/main/). Предыдущая структура с ZIP сохранена в [истории Git](https://github.com/Ugiglory188/shkafchik-android/tree/944af340a473002cec697f3a20a045e2c16c8043).
 
 | Путь внутри app/src/main | Назначение |
 |---|---|

@@ -1,0 +1,2653 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f4">
+<title>Шкафчик</title>
+<style>
+:root{--bg:#f6f6f4;--surface:#fff;--ink:#252525;--muted:#858585;--line:#ececea;--accent:#343434;--shadow:0 8px 28px rgba(30,30,30,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer}
+.app{max-width:760px;min-height:100dvh;margin:auto;padding:env(safe-area-inset-top) 18px calc(88px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:24px 2px 18px}
+.brand{display:flex;align-items:center;gap:11px}.brand-mark{width:42px;height:42px;border-radius:14px;background:#eeeae2;display:grid;place-items:center;overflow:hidden;flex:0 0 42px;box-shadow:0 2px 7px rgba(72,42,18,.12)}.brand-mark img{display:block;width:100%;height:100%;object-fit:cover}.brand h1{font-size:23px;letter-spacing:-.7px;margin:0;font-weight:750}.sub{color:var(--muted);font-size:12px;margin-top:1px}
+.icon-btn{border:0;background:var(--surface);width:42px;height:42px;border-radius:14px;font-size:19px;box-shadow:0 2px 10px rgba(0,0,0,.035)}
+.search{display:flex;align-items:center;gap:9px;background:#eeefed;border-radius:14px;padding:0 14px;height:48px;margin-bottom:22px}.search input{border:0;outline:0;background:transparent;width:100%;color:var(--ink)}
+.scope-picker{position:relative;flex:0 0 auto}
+.scope-trigger{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);padding:10px 11px;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.035)}
+.scope-trigger-icon{font-size:17px;color:var(--muted)}
+.scope-chevron{font-size:16px;color:var(--muted);margin-left:1px}
+.scope-menu{position:absolute;right:0;top:calc(100% + 9px);width:min(290px,78vw);background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:7px;box-shadow:0 12px 32px rgba(0,0,0,.16);z-index:20}
+.scope-option{display:flex;align-items:center;gap:10px;width:100%;padding:11px 9px;border:0;border-radius:12px;background:transparent;color:var(--ink);text-align:left}
+.scope-option.active{background:var(--surface-2,#f0f0ed)}
+.scope-option-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:var(--line);font-size:17px;flex:0 0 auto}
+.scope-option b{display:block;font-size:12px;font-weight:650}
+.scope-option small{display:block;color:var(--muted);font-size:10px;margin-top:3px;white-space:normal}
+.scope-check{margin-left:auto;color:var(--accent,#3983c8);opacity:0}
+.scope-option.active .scope-check{opacity:1}
+.folder-path,.note-path{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.note-path{padding-top:5px;border-top:1px solid var(--line);margin-top:6px}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:21px 1px 12px}.section-head h2{font-size:16px;margin:0;font-weight:700}.small-action{border:0;background:transparent;color:#666;font-size:13px;padding:6px}
+.breadcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:0 1px 14px}.crumb{border:0;background:none;color:inherit;padding:2px}.crumb.current{color:var(--ink);font-weight:650}
+.location-banner{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--folder-accent,#999);border-radius:16px;padding:13px 14px;margin:0 0 20px;box-shadow:0 3px 12px rgba(0,0,0,.025)}
+.location-title{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:750}
+.location-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:22px}
+.location-caption{font-size:12px;color:var(--muted);margin:4px 0 0 48px}
+.folder-view-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.folder-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;grid-auto-rows:105px;gap:10px;align-items:stretch}
+.folder{position:relative;min-height:105px;border:1px solid transparent;border-radius:16px;padding:12px 10px;text-align:left;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.025);overflow:hidden}.folder{grid-column:span var(--folder-cols,1);transition:grid-column 220ms ease,transform 180ms ease,box-shadow 180ms ease}.folder.wide{--folder-cols:2}.folder-grid.editing .folder{transition:grid-column 220ms ease,transform 180ms ease,box-shadow 180ms ease}.folder-grid.editing .folder:before{content:"";position:absolute;right:0;top:0;bottom:0;width:24px;z-index:2;cursor:ew-resize;background:linear-gradient(90deg,transparent,rgba(80,80,80,.07));border-radius:0 16px 16px 0;pointer-events:none}.folder-grid.editing .folder.resizing{z-index:5;outline:2px solid var(--accent,#399B88);box-shadow:0 8px 22px rgba(0,0,0,.12)}.folder-grid.editing .folder.resizing.wide{transform:scale(1.015)}
+.folder:active{transform:scale(.98)}.folder-icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:22px;margin-bottom:8px}.folder-name{font-size:12px;font-weight:680;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.folder-meta{font-size:10px;color:var(--muted);margin-top:2px}
+.folder-path{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.folder-menu{display:none}
+.home-toolbar{display:flex;align-items:center;gap:4px}.home-toolbar .small-action{white-space:nowrap}
+.photo-tile{position:relative;overflow:hidden;border-radius:16px;background:#e9e9e5;min-width:0;min-height:0;box-shadow:0 2px 10px rgba(0,0,0,.06);grid-column:span var(--photo-cols,1);grid-row:span var(--photo-rows,1);padding:0;border:1px solid rgba(0,0,0,.04);cursor:pointer}
+.photo-tile img{display:block;width:100%;height:100%;min-height:100%;object-fit:cover;pointer-events:none}
+.photo-tile.size-1{aspect-ratio:1/1;grid-column:span 1;grid-row:span 1}
+.photo-tile.size-2{aspect-ratio:2/1;grid-column:span 2;grid-row:span 1}
+.photo-tile.size-3{aspect-ratio:1/2;grid-column:span 1;grid-row:span 2}
+.photo-tile.size-4{aspect-ratio:1/1;grid-column:span 2;grid-row:span 2}
+
+.folder-grid.editing .folder,.folder-grid.editing .photo-tile{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+.folder-grid .dragging{opacity:.18;outline:none!important}
+.folder-grid.editing,.folder-grid.editing *{-webkit-user-select:none!important;user-select:none!important;-webkit-tap-highlight-color:transparent;}
+body.home-layout-dragging{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.photo-preview{width:100%;max-height:230px;object-fit:contain;border-radius:14px;background:#f0f0ed}
+.photo-size-options{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}
+.photo-size-option{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 4px;font-size:11px;color:var(--ink)}
+.photo-size-option.selected{border:2px solid #399b68;background:#edf7ef;padding:9px 3px}
+.photo-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.photo-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px}
+.photo-lightbox.show{display:flex}.photo-lightbox img{max-width:100%;max-height:85dvh;object-fit:contain;border-radius:8px}.photo-lightbox button{position:absolute;top:calc(18px + env(safe-area-inset-top));right:18px;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:42px;height:42px;font-size:24px}
+.empty{border:1px dashed #d8d8d4;border-radius:16px;padding:23px 14px;text-align:center;color:var(--muted);font-size:13px}
+.notes{display:grid;gap:5px}.note{background:var(--surface);border-radius:11px;padding:10px 12px;display:flex;align-items:center;gap:9px;box-shadow:0 1px 5px rgba(0,0,0,.025);border:0;text-align:left;width:100%;min-height:58px}.note-content{min-width:0;flex:1}.note-title{font-weight:650;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.note-preview{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}.note-date{font-size:10px;color:#92928e;margin-top:7px;line-height:1.3;letter-spacing:.01em}.pin-btn{border:0;background:transparent;color:#999;font-size:17px;padding:5px;min-width:30px}.pin-btn.pinned{color:#c18b27}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px max(18px,calc((100vw - 720px)/2)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;z-index:4}.nav{border:0;background:transparent;color:#888;font-size:11px;display:grid;gap:3px;justify-items:center;min-width:60px}.nav b{width:31px;height:34px;display:grid;place-items:center;font-size:20px;font-weight:500;line-height:1;box-sizing:border-box}.nav b svg{display:block;width:31px;height:34px;overflow:visible}.launch-home-icon,.launch-music-icon{width:31px!important;height:34px!important;display:grid;place-items:center;flex:0 0 34px}.launch-home-icon svg,.launch-music-icon svg{width:31px!important;height:34px!important}.nav.active{color:#222;font-weight:700}
+.launch-calendar-icon{box-sizing:border-box;width:28px;height:29px;border:1.7px solid currentColor;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden;line-height:1;padding-bottom:1px}
+.launch-calendar-icon:before{content:"";display:block;width:100%;height:6px;background:#d66b65;flex:0 0 6px}
+.launch-calendar-icon span{font-size:11px;font-weight:800;line-height:12px;margin-top:1px}
+.launch-calendar-icon small{display:block;font-size:6px;font-weight:800;line-height:7px;letter-spacing:.25px}
+.fab{position:fixed;right:max(20px,calc((100vw - 720px)/2));bottom:calc(112px + env(safe-area-inset-bottom));border:0;border-radius:18px;background:#282828;color:white;padding:14px 18px;box-shadow:var(--shadow);font-weight:650;z-index:3}
+.modal-wrap{position:fixed;inset:0;background:rgba(20,20,20,.36);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:calc(18px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}.modal-wrap.show{display:flex}.modal{background:var(--surface);width:min(100%,560px);max-height:90dvh;overflow:auto;border-radius:24px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.2)}.modal h3{margin:0 0 17px;font-size:19px}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#777;font-weight:650}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;outline:none;background:#fbfbfa;color:var(--ink)}.field textarea{min-height:145px;resize:vertical}.row{display:flex;align-items:center;gap:9px}.row.between{justify-content:space-between}.palette{display:flex;gap:9px;flex-wrap:wrap}.swatch{width:30px;height:30px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #ddd}.swatch.selected{box-shadow:0 0 0 2px #333}.color-input{width:42px!important;height:34px;padding:2px!important;border:0!important;background:none!important}
+.saved-color-list{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0 2px}.saved-color-item{position:relative;width:32px;height:32px}.saved-color-item .swatch,.saved-color-item .event-color-swatch{width:30px;height:30px}.saved-color-remove{position:absolute;right:-5px;top:-6px;width:16px;height:16px;border:1px solid #fff;border-radius:50%;background:#555;color:#fff;font-size:11px;line-height:14px;padding:0;z-index:1}.saved-color-empty{font-size:10px;color:var(--muted)}
+.icon-tabs{display:flex;gap:7px;overflow:auto;padding-bottom:8px}.tab{white-space:nowrap;border:0;background:#f0f0ee;padding:8px 12px;border-radius:20px;font-size:12px;color:#666}.tab.active{background:#303030;color:#fff}.icon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:9px}.icon-choice{height:48px;border:1px solid transparent;background:#f5f5f3;border-radius:12px;font-size:22px}.icon-choice.selected{border-color:#333;background:#eee}.actions{display:flex;gap:9px;margin-top:18px}.primary,.secondary,.danger{border:0;border-radius:13px;padding:12px 15px;font-weight:650;flex:1}.primary{background:#292929;color:white}.secondary{background:#f0f0ee;color:#333}.danger{background:#fff0ee;color:#a33}
+.back{border:0;background:none;font-size:14px;color:#666;padding:4px 0 12px}
+.move-current{padding:11px 13px;border-radius:13px;background:var(--line);color:var(--muted);font-size:12px;line-height:1.45;margin:10px 0}.move-current b{color:var(--ink)}.hidden{display:none!important}.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#282828;color:white;border-radius:20px;padding:10px 15px;font-size:12px;z-index:20;opacity:0;transition:.2s;pointer-events:none}.toast.show{opacity:1}
+ .editor-toolbar{display:flex;gap:5px;flex-wrap:wrap;padding:8px;background:#f2f2f0;border:1px solid var(--line);border-radius:12px 12px 0 0}
+.editor-toolbar button{min-width:34px;height:34px;border:0;border-radius:8px;background:#fff;color:#333;font-size:15px}
+.editor-toolbar select{max-width:135px;border:0;border-radius:8px;background:#fff;padding:0 7px;font-size:11px;color:#444}
+.linked-photo-editor-preview{margin:0 0 10px;padding:8px;background:#f5f5f3;border-radius:12px}.linked-photo-editor-preview img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;border-radius:8px}.rich-editor{min-height:220px;max-height:48vh;overflow:auto;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:13px;background:#fff;outline:none;line-height:1.6;font-size:14px}
+.rich-editor:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}
+.rich-editor h2{font-size:21px;margin:10px 0}.rich-editor h3{font-size:17px;margin:8px 0}
+.rich-editor img{max-width:100%;height:auto;border-radius:9px;display:block;margin:9px 0;cursor:pointer}
+.rich-editor img.selected-image{outline:2px solid #568b75;outline-offset:2px}
+.rich-editor .check-row{display:flex!important;flex-direction:row;align-items:flex-start;gap:10px;width:100%;min-width:100%;box-sizing:border-box;clear:both;float:none;position:relative;margin:7px 0;line-height:1.55}
+.rich-editor .check-row input{display:block;width:18px;height:18px;min-width:18px;max-width:18px;flex:0 0 18px;margin:3px 0 0;float:none}
+.rich-editor .check-row .check-text{display:block;flex:1 1 auto;width:calc(100% - 28px);min-width:0;min-height:1.55em;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+.rich-editor .check-row .check-text:empty:after{content:"\00a0"}.rich-editor ol,.rich-editor ul{padding-left:26px;margin:8px 0}.rich-editor li{padding-left:3px;margin:3px 0}.rich-editor img{max-width:100%;height:auto;object-fit:contain}
+.editor-tools-row{display:flex;align-items:center;gap:8px;padding:8px 2px;color:#888;font-size:10px}
+.editor-tools-row input{flex:1;min-width:60px}.editor-tools-row label{white-space:nowrap}
+.attachment-list{display:grid;gap:5px}.attachment-chip{display:flex;align-items:center;gap:8px;background:#f5f5f3;border-radius:9px;padding:8px 10px;font-size:11px}
+.attachment-chip button{border:0;background:none;color:#999;margin-left:auto}
+.autosave-status{font-size:10px;color:#8a9b91;padding:5px 2px}
+#viewBody img{max-width:100%;height:auto;border-radius:10px;display:block;margin:10px 0}
+#viewBody .check-row{display:flex;align-items:center;gap:8px;margin:5px 0}
+#viewAttachments{display:grid;gap:6px;margin-top:14px}
+#viewAttachments a{display:block;padding:10px 12px;background:#f3f3f1;border-radius:10px;color:#444;text-decoration:none;font-size:12px}
+@media(min-width:600px){.app{padding-left:28px;padding-right:28px}.folder-grid{gap:13px}.folder{min-height:116px;padding:14px}.folder-icon{width:40px;height:40px}.folder-name{font-size:13px}}
+
+
+/* Keep the active text line visible when the Android keyboard is open. */
+#noteModal.keyboard-open{top:var(--note-viewport-top,0px);bottom:auto;height:var(--note-visible-height,100dvh);align-items:stretch}
+#noteModal.keyboard-open .modal{height:100%;max-height:100%;min-height:0}
+#noteModal.keyboard-open .actions{position:relative;flex:0 0 auto;margin-top:auto;padding-bottom:2px}
+#noteModal.keyboard-open .modal{height:var(--note-visible-height,100dvh);max-height:var(--note-visible-height,100dvh)}
+#noteModal.keyboard-open .rich-editor{scroll-padding-bottom:24px}
+
+/* Android IME: keep the editor viewport inside the resized WebView. */
+#noteModal.keyboard-open .modal{
+ height:var(--note-visible-height,100dvh);
+ max-height:var(--note-visible-height,100dvh);
+ padding-bottom:max(8px, env(safe-area-inset-bottom));
+}
+#noteModal.keyboard-open #noteContentField{min-height:0;overflow:hidden}
+#noteModal.keyboard-open .rich-editor{min-height:64px;overscroll-behavior:contain;scroll-padding-block:18px}
+/* Full-screen, compact note editor for mobile */
+#noteModal.modal-wrap{padding:0;align-items:stretch;justify-content:stretch}
+#noteModal .modal{width:100%;max-width:none;height:100%;max-height:100%;border-radius:0;padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;overflow:hidden;box-shadow:none}
+#noteModal .modal h3{font-size:17px;margin:0 0 2px;flex:0 0 auto}
+#noteModal .field{display:flex;flex-direction:column;gap:4px;margin:0;min-height:0;flex:1}
+#noteModal .field>label{font-size:10px;margin-left:2px}
+#noteModal #noteTitle{padding:9px 11px;border-radius:10px;font-size:15px;flex:0 0 auto}
+#noteModal .editor-toolbar{flex:0 0 auto;display:flex;flex-wrap:nowrap;gap:4px;padding:5px;border-radius:10px;overflow-x:auto;scrollbar-width:none}
+#noteModal .editor-toolbar::-webkit-scrollbar{display:none}
+#noteModal .editor-toolbar button{height:32px;min-width:32px;padding:0 8px;font-size:13px;flex:0 0 auto}
+#noteModal .editor-toolbar select{height:32px;max-width:112px;min-width:90px;font-size:10px;flex:0 0 auto}
+#noteModal .rich-editor{flex:1;min-height:80px;height:auto;max-height:none;overflow:auto;padding:11px;font-size:15px;border-radius:0 0 10px 10px}
+#noteModal .editor-tools-row{flex:0 0 auto;padding:3px 1px;gap:6px;font-size:10px}
+#noteModal .editor-tools-row label{max-width:125px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#noteModal .editor-tools-row input{height:18px}
+#noteModal .attachment-list{flex:0 0 auto;max-height:72px;overflow:auto;gap:3px}
+#noteModal .attachment-chip{padding:5px 8px;font-size:10px}
+#noteModal .autosave-status{flex:0 0 auto;font-size:9px;padding:1px 2px;min-height:13px}
+#noteModal .actions{flex:0 0 auto;margin-top:2px;gap:8px}
+#noteModal .actions button{padding:10px 14px;min-height:42px;font-size:14px}
+@media (max-height:620px){
+ #noteModal .rich-editor{font-size:14px}
+ #noteModal .editor-toolbar button,#noteModal .editor-toolbar select{height:29px}
+ #noteModal .actions button{min-height:36px;padding:7px 12px}
+}
+
+/* Fix flex sizing: title field stays compact; content field receives the free space */
+#noteModal .field{flex:0 0 auto}
+#noteModal #noteContentField{flex:1 1 auto;min-height:0}
+#noteModal #noteContentField .rich-editor{flex:1 1 auto;min-height:120px}
+#noteModal #noteTitle{width:100%}
+
+#noteModal .rich-editor li[style*="font-size"]{margin-top:7px;margin-bottom:7px}
+#noteModal .rich-editor li{padding-left:4px}
+
+/* Keep the editor and every control inside the viewport */
+#noteModal, #noteModal *{box-sizing:border-box}
+#noteModal.modal-wrap{width:100vw;max-width:100vw;overflow:hidden}
+#noteModal .modal{width:100%;max-width:100vw;min-width:0;overflow-x:hidden}
+#noteModal .field,
+#noteModal #noteContentField,
+#noteModal .editor-toolbar,
+#noteModal .rich-editor,
+#noteModal .editor-tools-row,
+#noteModal .attachment-list,
+#noteModal .actions{width:100%;max-width:100%;min-width:0}
+#noteModal .rich-editor{overflow-x:hidden;overflow-wrap:anywhere;word-break:break-word}
+#noteModal .rich-editor *{max-width:100%;box-sizing:border-box}
+#noteModal .rich-editor img,
+#noteModal .rich-editor video,
+#noteModal .rich-editor table{max-width:100%;height:auto}
+#noteModal .editor-toolbar{overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}
+#noteModal .editor-tools-row{overflow:hidden}
+#noteModal .editor-tools-row label{flex:0 1 125px;min-width:0}
+#noteModal .editor-tools-row input{flex:1 1 80px;min-width:0;max-width:100%}
+#noteModal .actions{display:flex}
+#noteModal .actions button{flex:1 1 0;min-width:0}
+
+/* Stable page geometry: header controls and content share one viewport column */
+html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
+.app{width:100%;max-width:760px;min-width:0;margin:0 auto;overflow-x:clip}
+.app>*{min-width:0;max-width:100%}
+header{width:100%;min-width:0;gap:10px}
+header .brand{flex:1 1 auto;min-width:0}
+header .brand>div:last-child{min-width:0}
+header .brand h1,header .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header>.row{flex:0 0 auto;margin-left:auto;gap:8px!important}
+.icon-btn{flex:0 0 42px;width:42px;height:42px}
+.folder-grid,.notes,.section-head,.breadcrumb,.location-banner{width:100%;min-width:0}
+.create-options{display:grid;gap:9px}
+.create-option{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:15px;background:#fbfbfa;color:var(--ink)}
+.create-option-icon{width:42px;height:42px;border-radius:12px;background:#efefec;display:grid;place-items:center;font-size:23px;flex:0 0 42px}
+.create-option b{display:block;font-size:15px}
+.create-option small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.create-arrow{margin-left:auto;font-size:25px;color:#999}
+
+.settings-section{display:grid;gap:9px}
+.settings-title{font-size:14px;font-weight:700}
+.settings-description{font-size:12px;color:var(--muted);margin:0 0 3px}
+.settings-action{display:flex;align-items:center;gap:11px;width:100%;padding:12px;border:1px solid var(--line);border-radius:13px;background:#fafaf9;color:var(--ink);text-align:left}
+.settings-action>span:first-child{font-size:21px}
+.settings-action b{display:block;font-size:13px}
+.settings-action small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.backup-status{font-size:11px;line-height:1.4;color:var(--muted);padding:8px 2px}
+
+.language-select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfbfa;color:var(--ink);font:inherit;font-size:13px}
+.language-section{margin-bottom:14px}
+
+.music-screen{display:none;position:fixed;inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0;z-index:3;background:var(--bg,#f6f6f4);align-items:center;justify-content:center;padding:24px}
+.music-screen.visible{display:flex}
+.music-placeholder{font-size:clamp(26px,7vw,42px);font-weight:650;letter-spacing:-.7px;color:var(--ink,#252525);text-align:center}
+.bottom{z-index:5}
+/* v2.1: prevent long note content from widening cards */
+.notes,.note,.note>button[data-note],.note-content,.note-title,.note-preview,.note-date{min-width:0;max-width:100%}
+.note>button[data-note]{display:block;overflow:hidden}
+.note-content{display:block;width:100%;overflow:hidden}
+.note-title,.note-preview,.note-date{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+
+#imageSizeControls[hidden]{display:none!important}
+.folder-action-head{display:flex;align-items:center;gap:13px;margin-bottom:17px}
+.folder-action-symbol{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:27px;flex:0 0 auto}
+.folder-action-head h3{margin:0 0 4px;font-size:18px}
+.folder-action-caption{font-size:12px;color:var(--muted)}
+.folder-action-list{display:grid;gap:7px}
+.folder-action-option{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);color:var(--ink);text-align:left}
+.folder-action-emoji{width:34px;height:34px;border-radius:11px;background:var(--line);display:grid;place-items:center;font-size:19px;flex:0 0 auto}
+.folder-action-option b{display:block;font-size:13px;font-weight:650}
+.folder-action-option small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.folder-action-arrow{margin-left:auto;color:var(--muted);font-size:22px}
+.folder-action-delete .folder-action-emoji{background:#fff0ee;color:#a33}
+.folder-action-delete b{color:#a33}
+.trash-icon-btn,.move-icon-btn{box-sizing:border-box;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:12px;display:grid;place-items:center;font-size:21px;line-height:1}
+.trash-icon-btn{background:#f8eeee;color:#a45d5d;font-size:20px}
+.trash-icon-btn:active{background:#f0dddd}
+.move-icon-btn{background:#edf2f7;color:#536b83;font-size:23px;font-weight:700}
+.move-icon-btn:active{background:#dfe8f0}
+.delete-confirm-symbol{width:48px;height:48px;border-radius:15px;background:#fff0ee;color:#a33;display:grid;place-items:center;font-size:25px;margin-bottom:13px}
+.calendar-screen{display:none;position:fixed;inset:0 0 76px;overflow:auto;padding:18px 16px 24px;background:var(--bg);z-index:3}
+.calendar-screen.visible{display:block}
+.calendar-panel{max-width:620px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 4px 18px rgba(0,0,0,.035)}
+.calendar-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.calendar-top h2{font-size:19px;margin:0 0 3px;text-transform:capitalize}
+.calendar-top small{font-size:10px;color:var(--muted)}
+.calendar-top button{width:38px;height:38px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:24px}
+.calendar-weekdays,.calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.calendar-weekdays span{text-align:center;color:var(--muted);font-size:10px;padding:5px 0}
+.calendar-day{position:relative;min-height:42px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:13px}
+.calendar-day.muted{opacity:.28}
+.calendar-day.today{background:var(--line);font-weight:750}
+.calendar-day.selected{background:var(--ink);color:var(--surface)}
+
+.calendar-day-notes{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.calendar-day-title{font-size:13px;font-weight:700;margin:0 0 10px}
+.calendar-note{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line);width:100%;border-left:0;border-right:0;border-top:0;background:transparent;color:var(--ink);text-align:left}
+.calendar-note span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.calendar-note small{margin-left:auto;color:var(--muted);font-size:10px;white-space:nowrap}
+
+
+/* Calendar events */
+.calendar-add-event{width:100%;margin-top:14px;padding:13px;border-radius:14px}
+.calendar-event{display:flex;align-items:flex-start;gap:9px;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);width:100%;text-align:left}
+.calendar-event .event-dot{width:9px;height:9px;border-radius:50%;background:#d69b45;flex:0 0 9px;margin-top:5px}
+.calendar-event .event-main{min-width:0;display:grid;gap:3px;flex:1}
+.calendar-event strong{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.calendar-event small{font-size:11px;color:var(--muted)}
+/* Individual event dots and square note markers */
+.calendar-day{min-height:50px;padding-bottom:13px}
+.calendar-markers{position:absolute;left:2px;right:2px;bottom:3px;display:grid;grid-template-rows:4px 4px;justify-items:center;gap:2px;pointer-events:none}
+.calendar-marker-row{width:100%;height:4px;display:flex;justify-content:center;align-items:center;gap:2px;overflow:hidden;white-space:nowrap}
+.calendar-marker-event{width:4px;height:4px;border-radius:50%;flex:0 0 4px}
+.calendar-marker-note{width:4px;height:4px;border-radius:1px;background:#4d9a78;flex:0 0 4px}
+.calendar-day.selected .calendar-marker-note{background:#4d9a78}
+.event-color-picker{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:4px 0}
+.event-color-swatch{width:30px;height:30px;border-radius:50%;border:3px solid var(--surface);background:var(--swatch);box-shadow:0 0 0 1px var(--line);padding:0}
+.event-color-swatch.selected{box-shadow:0 0 0 2px var(--ink)}
+.event-color-none{background:var(--soft);color:var(--muted);font-size:20px;font-weight:500;line-height:1}
+.event-color-hint{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:5px}
+.calendar-event .event-dot{background:var(--event-color,#d69b45)}
+.event-notice{font-size:11px;color:var(--muted);line-height:1.45;margin-top:14px;padding:10px;background:var(--soft);border-radius:10px}
+#eventModal .field textarea{min-height:76px}
+#eventModal .field select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfbfa;color:var(--ink)}
+
+/* Hierarchical move destination picker */
+.move-destination-list{display:grid;gap:3px;max-height:min(48dvh,390px);overflow:auto;padding:3px 2px;overscroll-behavior:contain}
+.move-destination-option{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:7px 9px;border:1px solid transparent;border-radius:10px;background:var(--surface);color:var(--ink);min-height:43px}
+.move-destination-option .move-tree-toggle{width:18px;height:26px;display:grid;place-items:center;flex:0 0 18px;border:0;background:transparent;color:var(--muted);font-size:14px;padding:0;border-radius:5px}
+.move-destination-option .move-tree-toggle:disabled{visibility:hidden}
+.move-destination-option .move-folder-icon{width:28px;height:28px;border-radius:8px;background:var(--soft);display:grid;place-items:center;flex:0 0 28px;font-size:17px}
+.move-destination-option .move-folder-name{min-width:0;flex:1;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.move-destination-option.selected{border-color:#3b9a8e;background:color-mix(in srgb,#3b9a8e 8%,var(--surface))}
+.launch-calendar-icon{height:34px;width:31px;gap:0}
+.launch-calendar-icon:before{height:6px;flex-basis:6px}
+.launch-calendar-icon span{font-size:12px;line-height:14px;margin-top:2px}
+.launch-calendar-icon small{font-size:6px;line-height:7px;letter-spacing:.15px}
+
+
+/* Add note from calendar */
+.calendar-add-note{width:100%;margin-top:9px;padding:13px;border-radius:14px}
+.calendar-note-folder-hint{font-size:12px;color:var(--muted);line-height:1.45;margin:-5px 0 12px}
+#calendarNoteFolderList{max-height:min(45dvh,360px)}
+
+/* Clear stacked numbered-list toolbar icon */
+.ordered-list-icon{display:inline-grid;grid-template-columns:auto;gap:0;align-content:center;justify-items:start;font-size:9px;font-weight:700;line-height:9px;letter-spacing:.1px;vertical-align:middle}
+.ordered-list-icon i{font-style:normal;display:block}
+#editorToolbar [data-cmd="insertOrderedList"]{min-width:34px;padding:0 9px}
+
+@media(max-height:700px){
+ .fab{bottom:calc(104px + env(safe-area-inset-bottom))}
+}
+
+.modal{max-height:calc(100dvh - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+@media(max-height:700px){.modal-wrap{padding-top:calc(24px + env(safe-area-inset-top));padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+#calendarScreen{padding-top:24px}
+
+.time-wheel-overlay{position:fixed;pointer-events:auto;inset:0;z-index:1200;background:rgba(18,24,30,.42);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(7px)}
+.time-wheel-overlay.open{display:flex}
+.time-wheel-card{position:relative;z-index:1201;pointer-events:auto;width:min(390px,100%);background:var(--card,#fff);border-radius:28px;padding:22px 20px 18px;box-shadow:0 22px 70px rgba(0,0,0,.22)}
+.time-wheel-heading{text-align:center;font-size:19px;font-weight:650;margin:0 0 18px;color:var(--text,#222)}
+.time-wheel-columns{height:244px;display:flex;align-items:center;justify-content:center;position:relative;gap:8px}
+.time-wheel-columns:before{content:"";position:absolute;left:12px;right:12px;top:100px;height:44px;border-radius:12px;background:rgba(100,120,130,.12);pointer-events:none}
+.time-wheel-column{touch-action:none;height:244px;width:94px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative;z-index:1}
+.time-wheel-column::-webkit-scrollbar{display:none}
+.time-wheel-spacer{height:100px;flex:none}
+.time-wheel-option{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:23px;font-weight:500;color:var(--text,#222);opacity:.48;cursor:pointer;user-select:none}
+.time-wheel-option.selected{opacity:1;font-size:27px;font-weight:700}
+.time-wheel-separator{font-size:26px;font-weight:700;z-index:2}
+.time-wheel-actions{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.time-wheel-actions button{flex:1;min-height:48px;border-radius:16px}
+#eventTime{cursor:pointer}
+
+
+/* Reliable viewport-anchored time picker for Android WebView */
+html.time-picker-open,body.time-picker-open{overflow:hidden!important}
+#eventTimeWheel{
+ position:fixed!important;inset:0!important;
+ top:0!important;right:0!important;bottom:0!important;left:0!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ min-height:100%!important;margin:0!important;
+ z-index:2147483000!important;display:none;
+ align-items:flex-end!important;justify-content:center!important;
+ overflow:hidden!important;
+ padding:12px 12px max(12px,env(safe-area-inset-bottom))!important;
+ box-sizing:border-box!important;transform:none!important;
+}
+#eventTimeWheel.open{display:flex!important}
+#eventTimeWheel .time-wheel-card{
+ width:min(100%,520px)!important;max-height:calc(100% - 20px)!important;
+ overflow:visible!important;border-radius:28px 28px 20px 20px!important;
+ margin:0 auto!important;flex:0 0 auto!important;
+}
+#eventTimeWheel .time-wheel-actions{position:relative;z-index:2}
+#eventTimeWheel button{pointer-events:auto!important;touch-action:manipulation}
+
+
+.app-version{margin:22px 4px 96px;text-align:center;color:var(--muted,#929292);font-size:11px;line-height:1.4;letter-spacing:.2px;opacity:.8;pointer-events:none}
+
+.header-version{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.15px;opacity:.85}.app-version{display:none!important}#eventDate{cursor:pointer}.event-color-custom{width:30px;height:30px;border-radius:50%;border:1px dashed var(--muted);background:var(--soft);color:var(--ink);font-size:22px;line-height:1;padding:0}.custom-color-trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--surface);color:var(--ink);text-align:left;margin-top:12px}.custom-color-preview{width:34px;height:34px;border-radius:10px;background:#399b68;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}.custom-color-arrow{margin-left:auto;font-size:24px;color:var(--muted)}.picker-overlay{position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.picker-overlay.open{display:flex}.picker-card{width:min(100%,520px);background:var(--surface);border-radius:28px 28px 20px 20px;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.2);max-height:88dvh;overflow:auto}.picker-card h3{font-size:21px;margin:0 0 20px;text-align:center}.date-wheel-head,.date-wheel-row{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;gap:8px;text-align:center}.date-wheel-head{font-size:12px;color:var(--muted);margin-bottom:7px}.date-wheel-column{height:220px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;position:relative;background:var(--soft);border-radius:14px}.date-wheel-column::-webkit-scrollbar{display:none}.date-option,.date-spacer{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center}.date-wheel-column .date-spacer{height:88px;min-height:88px;flex:0 0 88px}.date-option{font-size:17px;color:var(--muted)}.date-option.selected{font-size:19px;font-weight:700;color:var(--ink);background:rgba(120,130,140,.12)}.picker-actions{display:flex;gap:10px;margin-top:22px}.picker-actions button{flex:1;min-height:50px;border-radius:16px}.color-preview-large{height:58px;border-radius:16px;border:1px solid rgba(0,0,0,.12);margin-bottom:18px}.color-range-label{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);margin:14px 0 6px}#customColorModal input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+/* Prevent the brief Android WebView blue tap-highlight flash on controls and list rows */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent !important;
+}
+button, a, [role="button"], .move-destination-option, .calendar-event, .time-wheel-option, .date-option {
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+
+#noteColorBtn{white-space:nowrap}
+.note-color-modal{max-width:430px}
+.note-color-preview-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--muted)}
+.note-color-preview{width:42px;height:32px;border-radius:9px;border:1px solid rgba(0,0,0,.12);background:#c8dfcb}
+.note-color-control{display:grid;grid-template-columns:105px 1fr;align-items:center;gap:12px;margin:14px 2px}
+.note-color-control label{font-size:12px;color:var(--muted)}
+.note-color-control input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.note-color-saved-head{display:flex;justify-content:space-between;align-items:center;margin:17px 1px 9px;font-size:12px}
+.note-color-saved-head span{color:var(--muted);font-size:10px}
+.note-color-swatches{display:flex;flex-wrap:wrap;gap:9px;min-height:34px}
+.note-color-swatch{width:32px;height:32px;min-width:32px;border:2px solid rgba(0,0,0,.08);border-radius:10px;padding:0;position:relative}
+.note-color-swatch.selected{outline:2px solid var(--accent);outline-offset:2px}
+.note-color-swatch .swatch-remove{position:absolute;right:-6px;top:-7px;width:16px;height:16px;border-radius:50%;background:#555;color:white;font-size:11px;line-height:15px;text-align:center;display:none}
+.note-color-modal.editing-colors .swatch-remove{display:block}
+.note-color-modal-actions{display:flex;gap:8px;margin-top:14px}
+.note-color-modal-actions button{flex:1;font-size:11px;padding:9px 7px}
+.note[style*="background-color"]{border:1px solid rgba(0,0,0,.035)}
+
+/* 0.2.27 — calmer, unified home controls and action sheets */
+.home-section-head{margin:20px 1px 12px;min-height:24px}
+.notes-section-head{margin-top:24px}
+.home-section-head h2{font-size:16px;letter-spacing:-.015em}.layout-heading-done{border:0;border-radius:11px;padding:8px 16px;background:#262626;color:#fff;font-size:13px;font-weight:650;box-shadow:0 2px 7px rgba(0,0,0,.1)}.layout-heading-done:active{transform:scale(.97)}
+.home-toolbar{display:none!important}
+.create-options{gap:8px}
+.create-option{min-height:66px;padding:11px 13px;border:1px solid #e9e9e6;border-radius:17px;background:#fff;transition:background .15s,border-color .15s,transform .15s}
+.create-option:active{background:#f6f6f3;transform:scale(.99)}
+.create-option-icon{width:48px;height:48px;border-radius:15px;background:#f2f2ef;color:inherit;font-size:25px}
+.create-folder-icon{background:#edf2ed;color:inherit}
+.create-note-icon{background:#f3eff7;color:inherit}
+.create-photo-icon{background:#edf2f5;color:inherit}
+.create-layout-icon{background:#f1f1ee;color:inherit}
+.create-option b{font-size:14px;font-weight:680;letter-spacing:-.01em}
+.create-option small{font-size:11px;line-height:1.35;margin-top:3px}
+.create-arrow{font-size:24px;color:#aaa;font-weight:300}
+.create-sheet-divider{height:1px;background:#eeeeeb;margin:5px 4px}
+.create-layout-option{background:#fafaf8}
+#folderActionsModal .modal,#viewModal .modal,#photoActionsModal .modal{border-radius:26px;padding:22px 20px 18px;box-shadow:0 18px 55px rgba(0,0,0,.16)}
+#folderActionsModal .folder-action-head{gap:14px;margin-bottom:18px}
+#folderActionsModal .folder-action-symbol{width:56px;height:56px;border-radius:18px}
+#folderActionsModal .folder-action-head h3{font-size:18px;letter-spacing:-.025em}
+#folderActionsModal .folder-action-option{min-height:68px;padding:11px 13px;border-radius:17px;gap:13px}
+#folderActionsModal .folder-action-emoji{width:40px;height:40px;border-radius:13px}
+#folderActionsModal .folder-action-option b{font-size:13px}
+#folderActionsModal .folder-action-option small{font-size:11px}
+#folderActionsModal .actions{margin-top:17px}
+#folderActionsModal .modal{padding:12px 18px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 18px 18px;animation:folderSheetIn 190ms ease-out}
+#folderActionsModal .sheet-handle{width:38px;height:4px;border-radius:9px;background:#d7d7d3;margin:0 auto 18px}
+#folderActionsModal .folder-action-caption{font-size:12px;color:var(--muted);margin-top:3px}
+#folderActionsModal .folder-action-option{width:100%;display:flex;align-items:center;text-align:left;border:0;background:#f7f7f5;color:var(--ink);margin:8px 0}
+#folderActionsModal .folder-action-option.folder-action-delete{color:#c44747;background:#fff3f2}
+#objectActionsModal .modal{border-radius:24px 24px 18px 18px;padding:12px 18px calc(18px + env(safe-area-inset-bottom));animation:folderSheetIn 190ms ease-out;box-shadow:0 18px 55px rgba(0,0,0,.16)}
+#objectActionsModal .folder-action-head{gap:12px;margin-bottom:6px}
+#objectActionsModal .folder-action-symbol{width:56px;height:56px;border-radius:18px;overflow:hidden}#objectActionsModal .folder-action-symbol img{width:100%;height:100%;object-fit:cover;display:block}
+#objectActionsModal .folder-action-head h3{font-size:18px;letter-spacing:-.025em}
+#objectActionsModal .folder-action-option{min-height:56px;padding:7px 12px;border-radius:15px;gap:11px;width:100%;display:flex;align-items:center;text-align:left;border:0;background:#f7f7f5;color:var(--ink);margin:2px 0}
+#objectActionsModal .folder-action-emoji{width:40px;height:40px;border-radius:13px}
+#objectActionsModal .folder-action-option b{font-size:13px}
+#objectActionsModal .folder-action-option small{font-size:11px}
+#objectActionsModal .folder-action-option.folder-action-delete{color:#c44747;background:#fff3f2}
+#objectActionsModal .sheet-handle{width:38px;height:4px;border-radius:9px;background:#d7d7d3;margin:0 auto 12px}
+#objectActionsModal .folder-action-caption{font-size:12px;color:var(--muted);margin-top:3px}
+@keyframes folderSheetIn{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
+#viewModal .back{font-size:13px;margin-bottom:13px}
+#viewModal #viewTitle{font-size:21px;line-height:1.25;letter-spacing:-.025em}
+#viewModal #viewDates{border-radius:15px;background:#f4f4f1;padding:12px 14px}
+#viewModal #viewBody{font-size:14px;line-height:1.7}
+#viewModal .actions{gap:9px;padding-top:15px}
+/* 0.2.36 — keep the note viewer the same height for empty and filled notes */
+#viewModal .modal{height:82dvh;max-height:calc(100dvh - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden}
+#viewModal .back,#viewModal #viewTitle,#viewModal #viewAttachments,#viewModal #viewBottomSpace,#viewModal #viewDates,#viewModal .actions{flex:0 0 auto}
+#viewModal #viewBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+#photoActionsModal .photo-preview{border-radius:17px;background:#f3f3f0}
+#photoActionsModal .photo-edit-actions button{min-height:43px;border-radius:13px}
+
+
+.folder-menu{z-index:4;touch-action:manipulation}
+
+/* 0.2.28 — reliable layout-mode exit and illustrated action icons */
+.layout-done-bar{display:none;align-items:center;justify-content:space-between;gap:12px;margin:13px 0 5px;padding:10px 12px;border:1px solid #e7e9e4;border-radius:16px;background:#f7f8f5;color:#777;font-size:11px}
+.layout-done-bar.visible{display:flex}
+.layout-done-bar button{flex:0 0 auto;border:0;border-radius:12px;padding:10px 20px;background:#262626;color:#fff;font-size:13px;font-weight:650;min-width:94px}
+.layout-done-bar button:active{transform:scale(.98);background:#444}
+
+
+.create-option-icon{font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+
+/* 0.2.29 — consistent illustrated action icons */
+.folder-action-emoji{width:42px;height:42px;border-radius:14px;background:#f0f1ed;display:grid;place-items:center;font-size:22px;flex:0 0 42px}
+.folder-action-delete .folder-action-emoji{background:#fff0ee;color:inherit}
+.move-icon-btn,.trash-icon-btn{width:46px;height:46px;flex:0 0 46px;border-radius:14px;font-size:22px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.move-icon-btn{background:#edf2f7;color:inherit}
+.trash-icon-btn{background:#fff0ee;color:inherit}
+#viewModal .actions .move-icon-btn,#viewModal .actions .trash-icon-btn{box-shadow:none}
+.photo-lightbox{z-index:9999}
+
+/* 0.2.30 — photo menu is a real, directly-bound touch control */
+.photo-tile{isolation:isolate}
+
+
+
+/* 0.2.31 — contain photo menu controls inside the home grid stacking layer */
+.photo-tile{
+ position:relative!important;
+ z-index:0!important;
+ isolation:isolate!important;
+}
+
+.music-screen,.calendar-screen{z-index:30!important}
+
+/* 0.2.32 — restore original compact photo menu and use direct touch activation */
+
+
+
+#eventModal{z-index:60!important}
+#noteColorModal{z-index:70!important}\n
+body.layout-mode-active .home-section-head{padding:9px 11px;border:1px solid rgba(205,65,65,.35);border-radius:14px;background:rgba(205,65,65,.055)}
+body.layout-mode-active #foldersHeading:after{content:'ИЗМЕНЕНИЕ';display:inline-flex;vertical-align:middle;margin-left:9px;padding:4px 7px;border-radius:6px;background:#c94747;color:#fff;font-size:9px;font-weight:750;letter-spacing:.04em}
+body.layout-mode-active .folder-grid{padding:7px;border:1.5px dashed rgba(201,71,71,.55);border-radius:19px;background:rgba(201,71,71,.025)}
+.folder-grid .layout-drop-preview{min-width:0;min-height:0;border:2px dashed rgba(45,145,112,.8);border-radius:16px;background:rgba(45,145,112,.13);pointer-events:none;z-index:0;transition:grid-column 100ms ease,grid-row 100ms ease}
+.folder-grid .dragging{opacity:.28!important;filter:saturate(.75)}
+
+/* 0.2.55 — nearest-cell collision placement and smooth displacement motion */
+.layout-mode-header-btn{width:42px;min-width:42px;height:42px;padding:0;display:grid;place-items:center;border:1px solid #e7e5df;background:#f7f6f2;color:#333;border-radius:13px;font-size:20px;font-weight:700;white-space:nowrap;transition:background .2s,border-color .2s,color .2s,transform .2s}
+.layout-mode-header-btn:active{transform:scale(.96)}
+.layout-mode-header-btn.active{background:#c94747;border-color:#c94747;color:#fff}
+body.layout-mode-active .layout-mode-header-btn{box-shadow:0 3px 12px rgba(201,71,71,.18)}
+.layout-heading-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.layout-heading-cancel,.layout-heading-done{border:0;border-radius:11px;padding:9px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+.layout-heading-cancel{background:#f1efeb;color:#514d48}
+.layout-heading-done{background:#242424;color:#fff}
+body:not(.layout-mode-active) .layout-heading-actions{display:none}
+@media(max-width:390px){.layout-heading-actions{gap:5px}.layout-heading-cancel,.layout-heading-done{padding:8px 9px;font-size:11px}}
+.folder-grid [data-layout-item]{transition:transform .22s ease,box-shadow .22s ease,outline-color .22s ease,opacity .22s ease}
+body.layout-mode-active .folder-grid [data-layout-item]{outline:1px solid rgba(201,71,71,.32);outline-offset:2px;animation:layoutEnter .24s ease both}
+body.layout-mode-active .folder-grid [data-layout-item]{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+body.layout-mode-active .folder-grid [data-layout-item].dragging{cursor:grabbing;z-index:3}
+body.layout-mode-active .folder-grid .layout-drop-preview{box-shadow:0 0 0 3px rgba(45,145,112,.08);z-index:1}
+body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.985)}
+.folder-grid [data-layout-item].dragging{transform:scale(1.035);box-shadow:0 12px 28px rgba(0,0,0,.13)}
+.folder-grid .layout-drop-preview{animation:targetPulse 1.15s ease-in-out infinite alternate}
+@keyframes layoutEnter{from{opacity:.72;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+@keyframes targetPulse{from{background:rgba(45,145,112,.08);border-color:rgba(45,145,112,.48)}to{background:rgba(45,145,112,.18);border-color:rgba(45,145,112,.9)}}
+@media(max-width:390px){.layout-mode-header-btn{padding:8px 8px;font-size:10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="sub">Всё важное — в одном месте</div><div class="header-version" id="appVersion">Версия приложения</div></div></div>
+ <div class="row" style="gap:8px">
+  <button type="button" id="layoutModeButton" class="layout-mode-header-btn">↔ Изменить расположение</button>
+  <button class="icon-btn" id="searchToggle" aria-label="Поиск">⌕</button>
+  <button class="icon-btn" id="settingsBtn" aria-label="Настройки">⚙</button>
+ </div>
+</header>
+<div class="search hidden" id="searchBar">
+ <span>⌕</span><input id="searchInput" placeholder="Найти заметку или папку">
+ <div class="scope-picker" id="scopePicker">
+  <button type="button" class="scope-trigger" id="scopeTrigger" aria-expanded="false"><span class="scope-trigger-icon">⌖</span><span id="scopeLabel">В этой области</span><span class="scope-chevron">⌄</span></button>
+  <div class="scope-menu hidden" id="scopeMenu">
+   <button type="button" class="scope-option active" data-scope="current"><span class="scope-option-icon">⌖</span><span><b>В этой области</b><small>Открытая папка и все внутри неё</small></span><span class="scope-check">✓</span></button>
+   <button type="button" class="scope-option" data-scope="all"><span class="scope-option-icon">▦</span><span><b>Во всех папках</b><small>Поиск по всему «Шкафчику»</small></span><span class="scope-check">✓</span></button>
+  </div>
+ </div>
+</div>
+<div id="locationBanner" class="location-banner hidden"></div>
+<div class="breadcrumb" id="breadcrumb"></div>
+<div class="section-head home-section-head"><h2 id="foldersHeading">Папки и фотографии</h2><div class="layout-heading-actions"><button type="button" id="layoutCancelButton" class="layout-heading-cancel" hidden>Отмена</button><button type="button" id="layoutDoneButton" class="layout-heading-done" hidden>Готово</button></div></div>
+<div class="folder-grid" id="folderGrid"></div>
+<div id="layoutDoneBar" class="layout-done-bar" hidden>
+ <span>Перетащи элементы в нужные места</span>
+</div>
+<input type="file" id="homePhotoInput" accept="image/*" multiple hidden>
+<div class="section-head home-section-head notes-section-head"><h2 id="notesHeading">Заметки</h2></div>
+<div hidden aria-hidden="true">
+ <button id="addPhotoTop"></button><button id="addFolderTop"></button>
+ <button id="addNoteTop"></button><button id="layoutEditToggle"></button>
+</div>
+<div class="notes" id="notesList"></div>
+
+</div>
+<button class="fab" id="fab">＋ Создать</button>
+<nav class="bottom">
+ <button class="nav active" id="homeNav"><b class="launch-home-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 15.2 15.5 5l12 10.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.7 13.4v15.1h17.6V13.4M12 28.5v-8h6.8v8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="m3.5 15.2 4-3.4" stroke="#D66B65" stroke-width="2.5" stroke-linecap="round"/></svg></b>Главная</button>
+ <button class="nav" id="musicNav"><b class="launch-music-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.8 20.4V7.1l12.1-2.5v16.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.8 10.4 25.9 7.9" stroke="#D66B65" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="9.4" cy="24.2" rx="4.2" ry="3.2" transform="rotate(-18 9.4 24.2)" stroke="currentColor" stroke-width="2.1"/><ellipse cx="21.7" cy="22.1" rx="4.2" ry="3.2" transform="rotate(-18 21.7 22.1)" stroke="currentColor" stroke-width="2.1"/><path d="M13.8 20.4c-1.3-.9-2.8-1.1-4.4-.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></b>Музыка</button>
+ <button class="nav" id="calendarNav"><b class="launch-calendar-icon" id="calendarNavDate"><span id="calendarNavDay">7</span><small id="calendarNavMonth">НОЯ</small></b>Календарь</button>
+</nav>
+<div id="musicScreen" class="music-screen" aria-live="polite"><div class="music-placeholder">В разработке</div></div>
+<div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><div><h2 id="calendarMonth"></h2><small>Заметки и события</small></div><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
+<div class="modal-wrap" id="calendarNoteFolderModal"><div class="modal">
+ <h3>Куда сохранить заметку?</h3>
+ <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится на главной.</p>
+ <div id="calendarNoteFolderList" class="move-destination-list" role="listbox" aria-label="Папки для заметки"></div>
+ <div class="actions"><button class="secondary" id="cancelCalendarNoteFolder">Отмена</button><button class="primary" id="confirmCalendarNoteFolder">Продолжить</button></div>
+</div></div>
+<div class="modal-wrap" id="eventModal"><div class="modal">
+ <h3 id="eventModalTitle">Новое событие</h3>
+ <div class="field"><label for="eventTitle">Название события</label><input id="eventTitle" maxlength="90" placeholder="Например, позвонить папе"></div>
+ <div class="row">
+  <div class="field" style="flex:1"><label for="eventDate">Дата</label><input id="eventDateDisplay" type="text" readonly inputmode="none" aria-label="Дата события" placeholder="Выбрать дату" role="button" onclick="openEventDatePicker();return false;"><input id="eventDate" type="hidden"></div>
+  <div class="field" style="flex:1"><label for="eventTime">Время</label><input id="eventTime" type="text" value="" readonly inputmode="none" aria-label="Время события" role="button" onclick="openEventTimePicker();return false;"></div>
+ </div>
+ <div class="field"><label for="eventDescription">Описание</label><textarea id="eventDescription" placeholder="Подробности события..." rows="3"></textarea></div>
+ <div class="field"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
+ <div class="field"><label>Цвет события</label><div class="event-color-picker" id="eventColorPicker">
+  <button type="button" class="event-color-swatch" data-event-color="#D69B45" aria-label="Оранжевый" style="--swatch:#D69B45"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#4D9A78" aria-label="Зелёный" style="--swatch:#4D9A78"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#4F86C6" aria-label="Синий" style="--swatch:#4F86C6"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#9870C8" aria-label="Фиолетовый" style="--swatch:#9870C8"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#D66A91" aria-label="Розовый" style="--swatch:#D66A91"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#D66B55" aria-label="Красный" style="--swatch:#D66B55"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#54AFA5" aria-label="Бирюзовый" style="--swatch:#54AFA5"></button>
+  <button type="button" class="event-color-swatch" data-event-color="#82909E" aria-label="Серый" style="--swatch:#82909E"></button>
+  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без отметки" title="Не показывать точку">×</button>
+ <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div><small class="event-color-hint">«Без отметки» — событие останется в календаре, но точка не будет показана.</small></div>
+ <div class="field"><label for="eventReminder">Напомнить заранее</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
+ <div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button class="secondary" id="cancelEvent">Отмена</button><button class="primary" id="saveEvent">Сохранить</button></div>
+ <button class="secondary" id="deleteEvent" style="display:none;width:100%;margin-top:10px;color:#a45d5d">Удалить событие</button>
+ <div class="event-notice">Напоминания отправляются через Android, пока «Шкафчик» открыт или работает в фоне. Если Android полностью остановит приложение, напоминание может не прийти.</div>
+</div></div>
+<div class="modal-wrap" id="settingsModal"><div class="modal">
+ <h3>Настройки</h3>
+ <div class="settings-section language-section">
+  <div class="settings-title">Язык приложения</div>
+  <select id="languageSelect" class="language-select" aria-label="App language">
+   <option value="ru">Русский</option>
+   <option value="en">English</option>
+  </select>
+  <p class="settings-description">Язык интерфейса можно изменить в любое время.</p>
+ </div>
+ <div class="settings-section">
+  <div class="settings-title">Уведомления</div>
+  <p class="settings-description">Проверь, может ли Android отправлять уведомления от «Шкафчика». Разреши уведомления и точные будильники Android, чтобы напоминания приходили вовремя.</p>
+  <button class="settings-action" id="exactAlarmBtn"><span>⏱️</span><span><b>Точные напоминания</b><small>Разрешить Android срабатывать ближе ко времени события</small></span></button>
+  <button class="settings-action" id="notificationSettingsBtn"><span>🔔</span><span><b>Разрешение уведомлений</b><small>Открыть системные настройки уведомлений «Шкафчика»</small></span></button>
+  <button class="settings-action" id="testNotificationBtn"><span>🔔</span><span><b>Отправить тестовое уведомление</b><small>Проверить связь с Android</small></span></button>
+  <div class="backup-status" id="notificationStatus">Нажми кнопку, чтобы проверить уведомления.</div>
+ </div>
+ <div class="settings-section">
+  <div class="settings-title">Хранилище</div>
+  <button class="settings-action" id="openTrashSettings"><span>🗑️</span><span><b>Корзина</b><small>Просмотреть и восстановить удалённые заметки и папки</small></span></button>
+ </div>
+ <div class="settings-section">
+  <div class="settings-title">Резервное копирование</div>
+  <p class="settings-description">Сохрани все папки, заметки, фотографии и вложения в один файл. Его можно будет использовать для восстановления данных.</p>
+  <button class="settings-action" id="exportBackupBtn"><span>⬇️</span><span><b>Создать резервную копию</b><small>Скачать файл со всеми данными</small></span></button>
+  <button class="settings-action" id="importBackupBtn"><span>⬆️</span><span><b>Восстановить из копии</b><small>Заменить текущие данные данными из файла</small></span></button>
+  <input type="file" id="backupFileInput" accept=".json,application/json" hidden>
+  <div class="backup-status" id="backupStatus">Рекомендуем периодически сохранять резервную копию в отдельное место.</div>
+ </div>
+ <div class="actions"><button class="secondary" data-close="settingsModal">Закрыть</button></div>
+</div></div>
+<div class="modal-wrap" id="createChoiceModal"><div class="modal" style="max-width:420px">
+ <h3>Что создаём?</h3>
+ <div class="create-options">
+  <button class="create-option" id="createFolderChoice"><span class="create-option-icon create-folder-icon">📁</span><span><b>Новую папку</b><small>Для заметок и других папок</small></span><span class="create-arrow">›</span></button>
+  <button class="create-option" id="createNoteChoice"><span class="create-option-icon create-note-icon">📝</span><span><b>Новую заметку</b><small>Записать мысль или важную информацию</small></span><span class="create-arrow">›</span></button>
+  <button class="create-option" id="createPhotoChoice"><span class="create-option-icon create-photo-icon">🖼️</span><span><b>Фотографию</b><small>Добавить снимок из галереи</small></span><span class="create-arrow">›</span></button>
+
+ </div>
+ <div class="actions"><button class="secondary" id="cancelCreateChoice">Отмена</button></div>
+</div></div>
+<div class="modal-wrap" id="folderModal"><div class="modal">
+ <h3 id="folderModalTitle">Новая папка</h3>
+ <div class="field"><label for="folderName">Название папки</label><input id="folderName" maxlength="40" placeholder="Например, Дневник"></div>
+ <div class="field"><label>Иконка</label><div class="icon-tabs" id="iconTabs"></div><div class="icon-grid" id="iconGrid"></div></div>
+ <div class="field"><label>Цвет папки</label><div class="palette" id="palette"></div><div class="saved-color-list" id="folderSavedColors"></div><button type="button" class="custom-color-trigger" id="folderCustomColorBtn"><span class="custom-color-preview" id="folderCustomColorPreview"></span><span>Выбрать свой оттенок</span><span class="custom-color-arrow">›</span></button></div>
+ <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Сохранить</button></div>
+</div></div>
+<div class="modal-wrap" id="noteModal"><div class="modal">
+ <h3 id="noteModalTitle">Новая заметка</h3>
+ <div class="field"><label>Название</label><input id="noteTitle" maxlength="100" placeholder="Название заметки"></div>
+ <div class="field" id="noteContentField"><label>Содержание</label>
+  <div id="linkedPhotoEditorPreview" class="linked-photo-editor-preview" hidden></div>
+  <div class="editor-toolbar" id="editorToolbar">
+   <button type="button" data-cmd="bold" title="Жирный"><b>B</b></button>
+   <button type="button" data-cmd="italic" title="Курсив"><i>I</i></button>
+   <button type="button" data-cmd="underline" title="Подчёркнутый"><u>U</u></button>
+   <select id="blockFormat" aria-label="Стиль текста"><option value="p">Обычный текст</option><option value="h2">Заголовок</option><option value="h3">Подзаголовок</option></select>
+   <button type="button" data-cmd="insertUnorderedList" title="Маркированный список">☷</button>
+   <button type="button" data-cmd="insertOrderedList" title="Нумерованный список"><span class="ordered-list-icon"><i>1.</i><i>2.</i><i>3.</i></span></button>
+   <button type="button" id="checklistBtn" title="Добавить пункт чек-листа">☑</button>
+   <button type="button" id="imageBtn" title="Вставить фотографию">▧ Фото</button>
+   <button type="button" id="noteColorBtn" title="Цвет заметки">🎨 Цвет</button>
+   <button type="button" id="attachBtn" title="Прикрепить документ или файл">📎 Файл</button>
+  </div>
+  <div id="noteEditor" class="rich-editor" contenteditable="true" data-placeholder="Начни записывать здесь…"></div>
+  <div class="editor-tools-row" id="imageSizeControls" hidden><label id="imageSizeLabel">Размер выбранного фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue">—</span></div>
+  <div id="attachmentList" class="attachment-list"></div>
+  <input id="imageInput" type="file" accept="image/*" hidden>
+  <input id="fileInput" type="file" multiple hidden>
+  <div class="autosave-status" id="autosaveStatus">Автосохранение включено</div>
+ </div>
+ <div class="actions"><button class="secondary" data-close="noteModal">Закрыть</button><button class="primary" id="saveNote">Сохранить</button></div>
+</div></div>
+<div class="modal-wrap" id="noteColorModal"><div class="modal note-color-modal">
+ <h3>Цвет заметки</h3>
+ <div class="note-color-preview-row"><span>Текущий оттенок</span><span id="noteColorPreview" class="note-color-preview"></span></div>
+ <div class="note-color-control"><label for="noteHue">Оттенок</label><input id="noteHue" type="range" min="0" max="360" value="125"></div>
+ <div class="note-color-control"><label for="noteSaturation">Насыщенность</label><input id="noteSaturation" type="range" min="0" max="100" value="45"></div>
+ <div class="note-color-control"><label for="noteLightness">Светлота</label><input id="noteLightness" type="range" min="15" max="92" value="72"></div>
+ <div class="note-color-saved-head"><b>Мои цвета</b><span>Нажми, чтобы применить</span></div>
+ <div id="noteColorSwatches" class="note-color-swatches"></div>
+ <div class="note-color-modal-actions">
+  <button class="secondary" id="clearNoteColor">Без цвета</button>
+  <button class="secondary" id="addNoteColor">Добавить в выбранные</button>
+ </div>
+ <div class="actions"><button class="secondary" data-close="noteColorModal">Отмена</button><button class="primary" id="applyNoteColor">Применить</button></div>
+</div></div>
+<div class="modal-wrap" id="layoutCancelConfirmModal"><div class="modal" style="max-width:390px">
+ <h3>Отменить все изменения расположения?</h3>
+ <p style="color:#777;font-size:13px;line-height:1.5">Все перемещения и изменения размеров, сделанные в этом режиме, будут отменены.</p>
+ <div class="actions"><button class="secondary" id="layoutCancelContinue">Продолжить редактирование</button><button class="primary" id="layoutCancelConfirm">Отменить изменения</button></div>
+</div></div>
+<div class="modal-wrap" id="viewModal"><div class="modal">
+ <button class="back" id="closeView">← Назад</button><h3 id="viewTitle"></h3><div id="viewScroll"><div id="viewBody" style="line-height:1.65;color:#555"></div><div id="viewAttachments"></div><div id="viewBottomSpace" aria-hidden="true" style="height:112px;flex:0 0 112px"></div><div id="viewDates" style="display:grid;gap:5px;margin:0 0 2px;padding:11px 12px;background:#f5f5f3;border-radius:12px;color:#777;font-size:11px"></div></div>
+ <div class="actions"><button class="move-icon-btn" id="moveNote" aria-label="Переместить заметку" title="Переместить">🔀</button><button class="trash-icon-btn" id="deleteNote" aria-label="Переместить заметку в корзину" title="В корзину">🗑️</button><button class="primary" id="editNote">Редактировать</button></div>
+</div></div>
+<div class="modal-wrap" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
+ <div class="delete-confirm-symbol">♲</div>
+ <h3>Переместить заметку в корзину?</h3>
+ <p style="color:var(--muted);font-size:13px;line-height:1.5;margin:-7px 0 14px">Заметка будет перемещена в корзину. Её можно будет восстановить в течение 30 дней.</p>
+ <div class="actions"><button class="secondary" data-close="deleteNoteConfirmModal">Отмена</button><button class="danger" id="confirmDeleteNote">В корзину</button></div>
+</div></div>
+<div class="modal-wrap" id="folderActionsModal"><div class="modal">
+ <div class="sheet-handle"></div>
+ <div class="folder-action-head"><div class="folder-action-symbol" id="folderActionIcon">📁</div><div><h3 id="folderActionName">Папка</h3><div class="folder-action-caption">Действия с папкой</div></div></div>
+ <div class="folder-action-list">
+  <button class="folder-action-option" id="folderActionEdit"><span class="folder-action-emoji">✏️</span><span><b>Редактировать папку</b><small>Название и значок</small></span><span class="folder-action-arrow">›</span></button>
+  <button class="folder-action-option" id="folderActionMove"><span class="folder-action-emoji">🔀</span><span><b>Переместить в другую папку</b><small>Выбрать новое расположение</small></span><span class="folder-action-arrow">›</span></button>
+  <button class="folder-action-option" id="folderActionColor"><span class="folder-action-emoji">🎨</span><span><b>Изменить цвет</b><small>Выбрать цвет оформления</small></span><span class="folder-action-arrow">›</span></button>
+  <button class="folder-action-option folder-action-delete" id="folderActionDelete"><span class="folder-action-emoji">🗑️</span><span><b>Удалить папку</b><small>Переместить папку в корзину</small></span><span class="folder-action-arrow">›</span></button>
+ </div>
+</div></div>
+<div class="modal-wrap" id="objectActionsModal"><div class="modal">
+ <div class="sheet-handle"></div>
+ <div class="folder-action-head"><div class="folder-action-symbol" id="objectActionIcon">📝</div><div><h3 id="objectActionName">Объект</h3><div class="folder-action-caption" id="objectActionCaption">Действия</div></div></div>
+ <div class="folder-action-list" id="objectActionList"></div>
+</div></div>
+<div class="modal-wrap" id="moveModal"><div class="modal">
+ <h3 id="moveModalTitle">Переместить</h3>
+ <p id="moveModalHint" style="color:var(--muted);font-size:12px;line-height:1.5;margin:-7px 0 14px">Выбери папку, в которую нужно переместить элемент.</p>
+ <div class="move-current" id="moveCurrent"></div>
+ <div class="field"><label>Куда переместить</label><div id="moveDestinationList" class="move-destination-list" role="listbox" aria-label="Папки для перемещения"></div></div>
+ <div class="actions"><button class="secondary" data-close="moveModal">Отмена</button><button class="primary" id="confirmMove">Переместить</button></div>
+</div></div>
+<div class="modal-wrap" id="confirmModal"><div class="modal">
+ <h3>Удалить папку?</h3><p style="color:#666;font-size:13px;line-height:1.5">Что сделать с её содержимым? Можно переместить заметки и вложенные папки в текущую папку. Сама папка попадёт в корзину.</p>
+ <div class="actions"><button class="secondary" data-close="confirmModal">Отмена</button><button class="secondary" id="moveContents">Перенести содержимое</button><button class="danger" id="deleteContents">Удалить всё</button></div>
+</div></div>
+<div class="modal-wrap" id="trashModal"><div class="modal">
+ <h3>Корзина</h3><div id="trashItems"></div><div class="actions"><button class="secondary" data-close="trashModal">Закрыть</button><button class="danger" id="emptyTrash">Очистить</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+
+<div class="time-wheel-overlay" id="eventTimeWheel" aria-hidden="true" onclick="if(event.target===this)closeEventTimePicker()">
+ <div class="time-wheel-card">
+  <div class="time-wheel-heading">Время события</div>
+  <div class="time-wheel-columns">
+   <div class="time-wheel-column" id="timeHourWheel" aria-label="Часы"></div>
+   <div class="time-wheel-separator">:</div>
+   <div class="time-wheel-column" id="timeMinuteWheel" aria-label="Минуты"></div>
+  </div>
+  <div class="time-wheel-actions">
+   <button type="button" class="secondary" id="cancelEventTime">Отмена</button>
+   <button type="button" class="primary" id="confirmEventTime">Готово</button>
+  </div>
+ </div>
+</div>
+<div class="picker-overlay" id="eventDateWheel" aria-hidden="true"><div class="picker-card date-picker-card"><h3>Дата события</h3><div class="date-wheel-head"><span>День</span><span>Месяц</span><span>Год</span></div><div class="date-wheel-row"><div class="date-wheel-column" id="dateDayWheel"></div><div class="date-wheel-column" id="dateMonthWheel"></div><div class="date-wheel-column" id="dateYearWheel"></div></div><div class="picker-actions"><button type="button" class="secondary" id="cancelEventDate">Отмена</button><button type="button" class="primary" id="confirmEventDate">Готово</button></div></div></div>
+<div class="picker-overlay" id="customColorModal" aria-hidden="true"><div class="picker-card color-picker-card"><h3>Выберите цвет</h3><div class="color-preview-large" id="customColorPreview"></div><label class="color-range-label">Оттенок <span id="hueValue">180°</span></label><input type="range" id="colorHue" min="0" max="360" value="180"><label class="color-range-label">Насыщенность <span id="satValue">55%</span></label><input type="range" id="colorSat" min="0" max="100" value="55"><label class="color-range-label">Яркость <span id="lightValue">45%</span></label><input type="range" id="colorLight" min="8" max="92" value="45"><div class="picker-actions"><button type="button" class="secondary" id="cancelCustomColor">Отмена</button><button type="button" class="secondary" id="saveCustomColor">Сохранить цвет</button><button type="button" class="primary" id="confirmCustomColor">Установить</button></div></div></div>
+
+<div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">Убрать с главной</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
+<div class="photo-lightbox" id="photoLightbox"><button id="closePhotoLightbox" aria-label="Закрыть">×</button><img id="photoLightboxImg" alt="Фотография"></div>
+<script>
+const $=id=>document.getElementById(id);
+(function showInstalledBuildVersion(){
+ const el=$('appVersion');if(!el)return;
+ let version='0.2.33';
+ try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
+ el.textContent='Версия '+version;
+})();
+const colors=['#D6A13B','#428AC4','#399B68','#8B69C7','#D27D69','#82909E','#D66A91','#54AFA5','#D69A65','#7B8794','#B4A0D8','#C4A484'];
+const iconGroups={
+ 'Все':['📁','📂','📚','📖','📓','📔','🗒️','📝','📄','📑','📋','🗃️','🗄️','⭐','❤️','🔖','📅','⏰','✅','☑️','📌','💡','🎯','🔍','💼','💻','📊','💰','🧾','🏠','🛋️','🔧','🛒','🧹','🪴','🌱','🌿','🌸','🌳','🐾','📷','📸','🎥','🎵','🎧','🎮','🎨','✈️','🚗','🚲','🧳','🏕️','🌙','☀️','☁️','🔥','🏋️','🍎','🍳','🎁','🔒','🛡️','🔑','🌍','👥','📦'],
+ 'Документы':['📁','📂','📚','📖','📓','📔','🗒️','📝','📄','📑','📋','🗃️','🗄️','🔖'],
+ 'Работа':['💼','💻','📊','💰','🧾','📈','📉','🗓️','📞','📧','🖨️','🗂️'],
+ 'Дом':['🏠','🛋️','🔧','🛒','🧹','🧺','🪑','🛏️','🚿','🔑','📦','🪴'],
+ 'Творчество':['🎨','📷','📸','🎥','🎵','🎧','🎤','🎹','🎸','✏️','🖌️','🎭'],
+ 'Природа':['🪴','🌱','🌿','🌸','🌳','🌻','🌵','🍀','🌷','🐾','🐈','🐕'],
+ 'Отдых':['✈️','🚗','🚲','🧳','🏕️','🎮','🏋️','⚽','🏖️','🎬','🍿','🎲'],
+ 'Личное':['⭐','❤️','🔒','🛡️','🔑','📅','💡','🎯','🌙','☀️','👥','🎁']
+};
+let db=JSON.parse(localStorage.getItem('shkafchik_db')||'null')||{folders:[],notes:[],trash:[]};db.events=Array.isArray(db.events)?db.events:[];db.photos=Array.isArray(db.photos)?db.photos:[];db.homeOrder=db.homeOrder&&typeof db.homeOrder==='object'?db.homeOrder:{};db.homeSlots=db.homeSlots&&typeof db.homeSlots==='object'?db.homeSlots:{};db.noteColors=Array.isArray(db.noteColors)?db.noteColors:[];db.folderColors=Array.isArray(db.folderColors)?db.folderColors:[];db.eventColors=Array.isArray(db.eventColors)?db.eventColors:[];
+let currentFolder=null, editingFolder=null, editingNote=null, viewingNote=null, selectedIcon='📁',selectedColor=colors[2],activeIconTab='Все',trashMode=false,allMode=false;
+let selectedNoteColor='';
+let layoutEditing=false,layoutBeforeSnapshot=null,activePhotoId=null,photoReplaceTarget=null;
+// Фотографии хранятся отдельно в IndexedDB. В localStorage остаются только
+// записи и ссылки на изображения, чтобы не упираться в лимит WebView.
+const PHOTO_DB_NAME='shkafchik_media',PHOTO_STORE_NAME='photos';
+let photoDbPromise=null,photoWriteQueue=Promise.resolve();
+function openPhotoDB(){
+ if(photoDbPromise)return photoDbPromise;
+ photoDbPromise=new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(new Error('Хранилище фотографий недоступно'));
+  const request=indexedDB.open(PHOTO_DB_NAME,1);
+  request.onupgradeneeded=()=>{const idb=request.result;if(!idb.objectStoreNames.contains(PHOTO_STORE_NAME))idb.createObjectStore(PHOTO_STORE_NAME,{keyPath:'id'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Не удалось открыть хранилище фотографий'));
+ });
+ return photoDbPromise;
+}
+function idbRequest(store,method,value){
+ return new Promise((resolve,reject)=>{const req=method==='get'?store.get(value):method==='put'?store.put(value):store.delete(value);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Ошибка хранилища фотографий'));});
+}
+function databaseSnapshotWithoutPhotoData(){
+ const snapshot=JSON.parse(JSON.stringify(db));
+ snapshot.photos=(snapshot.photos||[]).map(ph=>{const item={...ph};delete item.data;return item;});
+ return snapshot;
+}
+function save(){
+ const snapshot=databaseSnapshotWithoutPhotoData();
+ photoWriteQueue=photoWriteQueue.then(async()=>{
+  const idb=await openPhotoDB();
+  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite'),store=tx.objectStore(PHOTO_STORE_NAME);
+  const liveIds=new Set((db.photos||[]).map(ph=>ph.id));
+  for(const ph of db.photos||[]){if(ph.data)store.put({id:ph.id,data:ph.data});}
+  const keysReq=store.getAllKeys();
+  keysReq.onsuccess=()=>{for(const key of keysReq.result){if(!liveIds.has(key))store.delete(key);}};
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Не удалось сохранить фотографии'));tx.onabort=()=>reject(tx.error||new Error('Сохранение фотографий отменено'));});
+  localStorage.setItem('shkafchik_db',JSON.stringify(snapshot));
+ }).catch(err=>{
+  console.error('Ошибка сохранения Шкафчика',err);
+  toast(err&&err.name==='QuotaExceededError'?'Недостаточно места в памяти приложения. Освободи место на телефоне.':'Не удалось сохранить данные. Проверь свободное место.');
+ });
+ try{if(window.AndroidAPI&&typeof window.AndroidAPI.syncReminders==='function')window.AndroidAPI.syncReminders(JSON.stringify(db.events||[]));}catch(err){console.warn('Не удалось обновить системные напоминания',err);}
+ return photoWriteQueue;
+}
+async function initializePhotoStorage(){
+ const idb=await openPhotoDB();
+ const legacy=(db.photos||[]).filter(ph=>!!ph.data);
+ if(legacy.length){
+  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite'),store=tx.objectStore(PHOTO_STORE_NAME);
+  legacy.forEach(ph=>store.put({id:ph.id,data:ph.data}));
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Не удалось перенести старые фотографии'));tx.onabort=()=>reject(tx.error||new Error('Перенос фотографий отменён'));});
+ }
+ for(const ph of db.photos||[]){
+  if(!ph.data){const readTx=idb.transaction(PHOTO_STORE_NAME,'readonly');const saved=await idbRequest(readTx.objectStore(PHOTO_STORE_NAME),'get',ph.id);if(saved&&saved.data)ph.data=saved.data;}
+ }
+ // Сначала убеждаемся, что все прежние изображения доступны, и только потом
+ // убираем их тяжёлые копии из localStorage.
+ const missing=(db.photos||[]).filter(ph=>!ph.data);
+ if(missing.length)throw new Error('Часть фотографий не найдена в хранилище. Старые данные сохранены.');
+ if(legacy.length){await save();}
+}
+const formatDate=ts=>ts?new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const uid=()=>Math.random().toString(36).slice(2,10);
+// Every home photo is represented by one hidden note record. The image data stays
+// in db.photos only; the note stores a stable link to avoid duplicating large base64 data.
+function ensurePhotoNotes(){
+ db.photos.forEach(ph=>{
+  let note=db.notes.find(n=>n.id===ph.noteId || n.photoId===ph.id);
+  if(!note){
+   note={id:uid(),photoId:ph.id,hiddenPhotoNote:true,folderId:ph.parentId??null,title:ph.name||'Фотография',body:'',bodyHtml:'',attachments:[],createdAt:ph.createdAt||Date.now(),updatedAt:ph.createdAt||Date.now()};
+   db.notes.push(note);
+  }
+  note.photoId=ph.id;note.hiddenPhotoNote=true;note.folderId=ph.parentId??null;
+  if(!note.title||note.title==='Фотография')note.title=ph.name||'Фотография';
+  ph.noteId=note.id;
+ });
+}
+ensurePhotoNotes();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2100)};
+let restoringNavigation=false;
+function navSnapshot(){return {folder:currentFolder,all:allMode,music:$('musicScreen').classList.contains('visible'),modal:[...document.querySelectorAll('.modal-wrap.show')].map(x=>x.id)}}
+function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:navSnapshot()},'','#app')}
+function openModal(id){$(id).classList.add('show');pushNavigation()}
+function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app')}
+window.addEventListener('popstate',e=>{
+ const st=e.state?.shkafchik;
+ restoringNavigation=true;
+ if(st){
+  currentFolder=st.folder && db.folders.some(f=>f.id===st.folder&&!f.deletedAt)?st.folder:null;
+  allMode=!!st.all;
+  document.querySelectorAll('.modal-wrap').forEach(m=>m.classList.toggle('show',(st.modal||[]).includes(m.id)));
+  setBottomTab(st.music?'music':'home');render();
+ }else{
+  document.querySelectorAll('.modal-wrap').forEach(m=>m.classList.remove('show'));
+  if(currentFolder){const path=folderPath(currentFolder);currentFolder=path.length>1?path[path.length-2].id:null}
+  else currentFolder=null;
+  allMode=false;setBottomTab('home');render();
+ }
+ restoringNavigation=false;
+});
+// All dimmed modal overlays close when tapping outside their dialog.
+document.querySelectorAll('.modal-wrap').forEach(overlay=>{
+ overlay.addEventListener('click',e=>{
+  if(e.target===overlay) closeModal(overlay.id);
+ });
+});
+const translations={
+ 'Шкафчик':'Cabinet','Всё важное — в одном месте':'Everything important in one place',
+ 'Главная':'Home','Все заметки':'All notes','Музыка':'Music','В разработке':'Under development','Корзина':'Trash',
+ 'Мои папки':'My folders','Папки':'Folders','Заметки':'Notes',
+ '＋ Папка':'+ Folder','＋ Заметка':'+ Note','＋ Создать':'+ Create',
+ 'Папка':'Folder','Заметка':'Note','Поиск':'Search','Настройки':'Settings',
+ 'Найти заметку или папку':'Find a note or folder',
+ 'Что создаём?':'What would you like to create?',
+ 'Новую папку':'New folder','Новую заметку':'New note',
+ 'Для заметок и других папок':'For notes and other folders',
+ 'Записать мысль или важную информацию':'Write down a thought or important information',
+ 'Отмена':'Cancel','Закрыть':'Close','Сохранить':'Save','Назад':'Back',
+ 'Название':'Title','Название папки':'Folder name','Название заметки':'Note title',
+ 'Содержание':'Content','Обычный текст':'Normal text','Заголовок':'Heading',
+ 'Подзаголовок':'Subheading','Размер выбранного фото':'Selected image size',
+ 'Фото':'Photo','Файл':'File','Автосохранение включено':'Autosave is on',
+ 'Сохранено автоматически':'Saved automatically',
+ 'В корзину':'Move to trash','Редактировать':'Edit',
+ 'Создана:':'Created:','Изменена:':'Modified:',
+ 'Выбрать любой оттенок':'Choose any color',
+ 'Цвет папки':'Folder color','Иконка':'Icon',
+ 'Удалить папку?':'Delete folder?',
+ 'Что сделать с её содержимым? Можно переместить заметки и вложенные папки в текущую папку. Сама папка попадёт в корзину.':'What should happen to its contents? You can move notes and subfolders to the current folder. The folder itself will be moved to the trash.',
+ 'Перенести содержимое':'Move contents','Удалить всё':'Delete all',
+ 'Резервное копирование':'Backup','Язык приложения':'App language',
+ 'Сохрани все папки, заметки, фотографии и вложения в один файл. Его можно будет использовать для восстановления данных.':'Save all folders, notes, photos and attachments in one file. You can use it to restore your data.',
+ 'Создать резервную копию':'Create backup','Скачать файл со всеми данными':'Download a file with all your data',
+ 'Восстановить из копии':'Restore from backup','Заменить текущие данные данными из файла':'Replace current data with data from the file',
+ 'Рекомендуем периодически сохранять резервную копию в отдельное место.':'We recommend keeping a backup in a separate location.',
+ 'В копию войдут все папки, заметки, фотографии и вложения.':'The backup will include all folders, notes, photos and attachments.',
+ 'Все заметки':'All notes','Поиск заметки или папки':'Search notes or folders',
+ '0 папок':'0 folders','заметок':'notes','папок':'folders'
+};
+const originalTextNodes=new WeakMap();
+function applyLanguage(){
+ const lang=localStorage.getItem('shkafchik_language')||'ru';
+ const select=$('languageSelect');
+ if(select && select.value!==lang)select.value=lang;
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(node=>{
+  const parent=node.parentElement;
+  if(!parent || parent.closest('#noteEditor,#viewBody,.note-card,.folder-card,input,textarea,script,style'))return;
+  if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);
+  const original=originalTextNodes.get(node);
+  if(lang==='ru'){node.nodeValue=original;return;}
+  const trim=original.trim();
+  if(translations[trim])node.nodeValue=original.replace(trim,translations[trim]);
+  else if(trim.startsWith('Изменена:'))node.nodeValue=original.replace('Изменена:','Modified:');
+  else if(trim.startsWith('Создана:'))node.nodeValue=original.replace('Создана:','Created:');
+  else node.nodeValue=original;
+ });
+ document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(el=>{
+  if(!el.dataset.originalPlaceholder)el.dataset.originalPlaceholder=el.placeholder;
+  if(lang==='ru')el.placeholder=el.dataset.originalPlaceholder;
+  else{
+   const map={'Название заметки':'Note title','Например, Дневник':'e.g. Journal','Начни записывать здесь…':'Start writing here…'};
+   el.placeholder=map[el.dataset.originalPlaceholder]||el.dataset.originalPlaceholder;
+  }
+ });
+ document.documentElement.lang=lang;
+}
+$('languageSelect').value=localStorage.getItem('shkafchik_language')||'ru';
+$('languageSelect').onchange=e=>{
+ localStorage.setItem('shkafchik_language',e.target.value);
+ applyLanguage();
+ toast(e.target.value==='en'?'Language changed to English':'Язык изменён на русский');
+};
+
+
+applyLanguage();
+function folderPath(id){let a=[],f=db.folders.find(x=>x.id===id);while(f){a.unshift(f);f=db.folders.find(x=>x.id===f.parentId)}return a}
+function renderBreadcrumb(){
+ let p=folderPath(currentFolder);
+ let html=`<button class="crumb ${!currentFolder?'current':''}" data-go="root">Главная</button>`;
+ p.forEach((f,i)=>html+=`<span>›</span><button class="crumb ${i===p.length-1?'current':''}" data-go="${f.id}">${esc(f.name)}</button>`);
+ $('breadcrumb').innerHTML=html;
+ $('breadcrumb').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{currentFolder=b.dataset.go==='root'?null:b.dataset.go;allMode=false;render();pushNavigation()});
+ const banner=$('locationBanner');
+ const active=p[p.length-1];
+ if(active && !allMode){
+   banner.classList.remove('hidden');
+   banner.style.setProperty('--folder-accent',active.color);
+   banner.innerHTML=`<div class="folder-view-label">СЕЙЧАС ОТКРЫТА ПАПКА</div><div class="location-title"><span class="location-icon" style="background:${active.color}22;color:${active.color}">${active.icon}</span><span>${esc(active.name)}</span></div><div class="location-caption">Содержимое этой папки</div>`;
+ } else { banner.classList.add('hidden'); banner.innerHTML=''; }
+}
+function getSearchFolderIds(){
+ const scope=searchScope;
+ if(scope==='all' || currentFolder===null)return new Set(db.folders.filter(f=>!f.deletedAt).map(f=>f.id));
+ const ids=new Set([currentFolder]);
+ let changed=true;
+ while(changed){
+   changed=false;
+   db.folders.forEach(f=>{
+     if(!f.deletedAt && ids.has(f.parentId) && !ids.has(f.id)){ids.add(f.id);changed=true;}
+   });
+ }
+ return ids;
+}
+function render(){
+ renderBreadcrumb();
+ let q=$('searchInput').value.trim().toLowerCase();
+ let folders=db.folders.filter(f=>f.parentId===currentFolder&&!f.deletedAt);
+ let notes=db.notes.filter(n=>n.folderId===currentFolder&&!n.deletedAt&&!n.hiddenPhotoNote);
+ if(allMode){folders=[];notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote)}
+ if(q){
+   const scopeIds=getSearchFolderIds();
+   folders=db.folders.filter(f=>!f.deletedAt && scopeIds.has(f.id) && f.name.toLowerCase().includes(q));
+   notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote && scopeIds.has(n.folderId) && ((n.title||'')+' '+(n.body||'')).toLowerCase().includes(q));
+ }
+ const foldersHeading=$('foldersHeading').parentElement;
+ const notesHeading=$('notesHeading').parentElement;
+ $('foldersHeading').textContent=q?'Найденные папки':'Папки и фотографии';
+ const photos=(!q&&!allMode)?db.photos.filter(ph=>ph.parentId===currentFolder&&!ph.deletedAt):[];
+ const orderKey=currentFolder||'root';
+ const savedOrder=Array.isArray(db.homeOrder[orderKey])?db.homeOrder[orderKey]:[];
+ const combined=[...folders.map(f=>({type:'folder',id:f.id,createdAt:f.createdAt||0})),...photos.map(ph=>({type:'photo',id:ph.id,createdAt:ph.createdAt||0}))];
+ combined.sort((a,b)=>{const ai=savedOrder.indexOf(a.type+':'+a.id),bi=savedOrder.indexOf(b.type+':'+b.id);if(ai>=0||bi>=0)return (ai<0?999999:ai)-(bi<0?999999:bi);return a.type===b.type?(a.createdAt-b.createdAt):(a.type==='folder'?-1:1)});
+ $('folderGrid').innerHTML=combined.map(item=>{
+   if(item.type==='photo'){
+    const ph=photos.find(x=>x.id===item.id);if(!ph)return '';
+    return `<div class="photo-tile size-${[1,2,3,4].includes(Number(ph.size))?ph.size:1}" data-photo="${ph.id}" data-layout-item="photo:${ph.id}"><img src="${ph.data}" alt="${esc(ph.name||'Фотография')}" loading="lazy"></div>`;
+   }
+   const f=folders.find(x=>x.id===item.id);if(!f)return '';
+   const path=folderPath(f.id).map(x=>x.name);
+   const location=path.length>1?'Главная › '+path.slice(0,-1).map(esc).join(' › '):'Главная';
+   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta">${db.folders.filter(x=>x.parentId===f.id&&!x.deletedAt).length} папок · ${db.notes.filter(x=>x.folderId===f.id&&!x.deletedAt&&!x.hiddenPhotoNote).length} заметок</div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
+ }).join('');
+ if(!q&&!allMode)applyHomePositions();
+ $('notesHeading').textContent=q?'Найденные заметки':(allMode?'Все заметки':'Заметки');
+ notes.sort((a,b)=>(Number(!!b.pinned)-Number(!!a.pinned)) || ((b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)));
+ $('notesList').innerHTML=notes.map(n=>{
+   const path=folderPath(n.folderId).map(x=>x.name);
+   const location=path.length?'Главная › '+path.map(esc).join(' › '):'Главная';
+   return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="background-color:${softNoteColor(n.color)}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc(n.title||'Без названия')}</span><span class="note-preview">${esc(n.body||'Пустая заметка')}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
+ }).join('');
+ const showFolders=folders.length>0||photos.length>0;
+ const showNotes=notes.length>0;
+ foldersHeading.style.display=(q&&!showFolders)?'none':'';
+ $('folderGrid').style.display=showFolders?'':'none';
+ notesHeading.style.display=showNotes?'':'none';
+ $('notesList').style.display=showNotes?'':'none';
+ if(q && !showFolders && !showNotes){
+   notesHeading.style.display='';
+   $('notesHeading').textContent='Ничего не найдено';
+ }
+ $('folderGrid').querySelectorAll('[data-folder]').forEach(el=>{
+  let hold=null,didHold=false,moved=false;
+  const cancelHold=()=>{if(hold){clearTimeout(hold);hold=null}};
+  el.addEventListener('touchstart',()=>{if(layoutEditing)return;didHold=false;moved=false;hold=setTimeout(()=>{hold=null;didHold=true;folderMenu(el.dataset.folder)},560)},{passive:true});
+  el.addEventListener('touchmove',()=>{moved=true;cancelHold()},{passive:true});
+  ['touchend','touchcancel'].forEach(ev=>el.addEventListener(ev,cancelHold,{passive:true}));
+  el.addEventListener('contextmenu',e=>{e.preventDefault();if(!layoutEditing){didHold=true;folderMenu(el.dataset.folder)}});
+  el.addEventListener('click',e=>{if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}if(layoutEditing||moved){moved=false;return}currentFolder=el.dataset.folder;allMode=false;render();pushNavigation()});
+ });
+ // Photo actions are opened only by long-press on the photo tile.
+ // No separate three-dot control is rendered or bound.
+ $('folderGrid').querySelectorAll('[data-photo]').forEach(el=>{
+  let hold=null,didHold=false,moved=false;
+  el.addEventListener('touchstart',e=>{
+   if(layoutEditing)return;
+   didHold=false;moved=false;
+   hold=setTimeout(()=>{
+    hold=null;didHold=true;
+    openObjectActions('photo',el.dataset.photo);
+   },560);
+  },{passive:true});
+  el.addEventListener('touchmove',()=>{
+   moved=true;
+   if(hold){clearTimeout(hold);hold=null}
+  },{passive:true});
+  ['touchend','touchcancel'].forEach(ev=>el.addEventListener(ev,()=>{
+   if(hold){clearTimeout(hold);hold=null}
+  },{passive:true}));
+  el.addEventListener('contextmenu',e=>{
+   e.preventDefault();
+   if(!layoutEditing)openObjectActions('photo',el.dataset.photo);
+  });
+  el.onclick=e=>{
+   if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}
+   if(moved){moved=false;return}
+   if(layoutEditing)return;
+   const ph=db.photos.find(x=>x.id===el.dataset.photo);
+   if(ph){if(!ph.noteId){ensurePhotoNotes();save()}viewNote(ph.noteId)}
+  };
+ });
+ $('folderGrid').classList.toggle('editing',layoutEditing);
+ document.body.classList.toggle('layout-mode-active',layoutEditing);
+$('layoutDoneBar').hidden=true;
+$('layoutDoneBar').classList.remove('visible');
+$('layoutDoneButton').hidden=!layoutEditing;
+ $('layoutCancelButton').hidden=!layoutEditing;
+ $('layoutEditToggle').textContent=layoutEditing?'Готово':'Изменить';
+ $('layoutEditToggle').title=layoutEditing?'Перетащи папки и фотографии, затем нажми «Готово»':'Изменить расположение папок и фотографий';
+ $('layoutModeButton').textContent=layoutEditing?'✓':'↔';
+ $('layoutModeButton').setAttribute('aria-label',layoutEditing?'Готово':'Изменить расположение');
+ $('layoutModeButton').title=layoutEditing?'Завершить изменение расположения':'Изменить расположение';
+ $('layoutModeButton').classList.toggle('active',layoutEditing);
+ $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
+ if(layoutEditing)bindHomeDrag();
+ $('notesList').querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{if(!layoutEditing)viewNote(b.dataset.note)});
+ // Long-press a note to open its actions (Edit / Delete).
+ $('notesList').querySelectorAll('[data-note]').forEach(b=>{
+   let pressTimer=null, didLongPress=false;
+   const cancelPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+   b.addEventListener('touchstart',()=>{didLongPress=false;pressTimer=setTimeout(()=>{
+     didLongPress=true;pressTimer=null;openObjectActions('note',b.dataset.note);
+   },550);},{passive:true});
+   b.addEventListener('touchend',cancelPress,{passive:true});
+   b.addEventListener('touchmove',cancelPress,{passive:true});
+   b.addEventListener('touchcancel',cancelPress,{passive:true});
+   b.addEventListener('contextmenu',e=>{e.preventDefault();didLongPress=true;openObjectActions('note',b.dataset.note);});
+   b.addEventListener('click',e=>{if(didLongPress){e.preventDefault();e.stopImmediatePropagation();didLongPress=false;}},true);
+ });
+ $('notesList').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{if(layoutEditing)return;let n=db.notes.find(x=>x.id===b.dataset.pin);n.pinned=!n.pinned;save();render()});
+ $('fab').textContent='＋ Создать';$('fab').onclick=()=>showCreateChoices();
+}
+let folderActionTarget=null;
+function folderMenu(id){
+ const f=db.folders.find(x=>x.id===id);if(!f)return;
+ folderActionTarget=id;
+ $('folderActionIcon').textContent=f.icon;
+ $('folderActionIcon').style.background=f.color+'22';
+ $('folderActionIcon').style.color=f.color;
+ $('folderActionName').textContent=f.name;
+ openModal('folderActionsModal');
+}
+$('folderActionEdit').onclick=()=>{
+ if(!folderActionTarget)return;
+ const id=folderActionTarget;closeModal('folderActionsModal');editFolder(id);
+};
+$('folderActionMove').onclick=()=>{
+ if(!folderActionTarget)return;
+ const id=folderActionTarget;closeModal('folderActionsModal');
+ openMoveDialog('folder',id);
+};
+$('folderActionColor').onclick=()=>{
+ if(!folderActionTarget)return;
+ const id=folderActionTarget;closeModal('folderActionsModal');editFolder(id);
+};
+$('folderActionDelete').onclick=()=>{
+ if(!folderActionTarget)return;
+ editingFolder=folderActionTarget;closeModal('folderActionsModal');openModal('confirmModal');
+};
+function showCreateChoices(){openModal('createChoiceModal')}
+
+$('createFolderChoice').onclick=()=>{closeModal('createChoiceModal');editFolder()};
+$('createNoteChoice').onclick=()=>{closeModal('createChoiceModal');editNote()};
+$('createPhotoChoice').onclick=()=>{closeModal('createChoiceModal');photoReplaceTarget=null;$('homePhotoInput').value='';$('homePhotoInput').click()};
+$('cancelCreateChoice').onclick=()=>closeModal('createChoiceModal');
+
+function editFolder(id=null){editingFolder=id;let f=id?db.folders.find(x=>x.id===id):null;$('folderModalTitle').textContent=f?'Настроить папку':'Новая папка';$('folderName').value=f?.name||'';selectedIcon=f?.icon||'📁';selectedColor=f?.color||colors[2];renderIconPicker();renderPalette();openModal('folderModal')}
+function renderIconPicker(){$('iconTabs').innerHTML=Object.keys(iconGroups).map(t=>`<button class="tab ${t===activeIconTab?'active':''}" data-tab="${t}">${t}</button>`).join('');$('iconTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeIconTab=b.dataset.tab;renderIconPicker()});$('iconGrid').innerHTML=iconGroups[activeIconTab].map(i=>`<button class="icon-choice ${i===selectedIcon?'selected':''}" data-icon="${i}">${i}</button>`).join('');$('iconGrid').querySelectorAll('[data-icon]').forEach(b=>b.onclick=()=>{selectedIcon=b.dataset.icon;renderIconPicker()})}
+function renderPalette(){
+ $('palette').innerHTML=colors.map(c=>`<button type="button" class="swatch ${c.toLowerCase()===selectedColor.toLowerCase()?'selected':''}" style="background:${c}" data-color="${c}"></button>`).join('');
+ $('palette').querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{selectedColor=b.dataset.color;renderPalette()});
+ const saved=$('folderSavedColors');saved.innerHTML=(db.folderColors||[]).map((c,i)=>`<span class="saved-color-item"><button type="button" class="swatch ${c.toLowerCase()===selectedColor.toLowerCase()?'selected':''}" style="background:${c}" data-folder-saved-color="${c}" aria-label="Применить цвет"></button><button type="button" class="saved-color-remove" data-folder-color-remove="${i}" aria-label="Удалить сохранённый цвет">×</button></span>`).join('')||'<span class="saved-color-empty">Сохранённых цветов пока нет</span>';
+ saved.querySelectorAll('[data-folder-saved-color]').forEach(b=>b.onclick=()=>{selectedColor=b.dataset.folderSavedColor;renderPalette()});
+ saved.querySelectorAll('[data-folder-color-remove]').forEach(b=>b.onclick=()=>{db.folderColors.splice(Number(b.dataset.folderColorRemove),1);save();renderPalette()});
+ $('folderCustomColorPreview').style.background=selectedColor;
+}
+$('saveFolder').onclick=()=>{let name=$('folderName').value.trim();if(!name){toast('Укажи название папки');return}if(editingFolder){let f=db.folders.find(x=>x.id===editingFolder);Object.assign(f,{name,icon:selectedIcon,color:selectedColor})}else db.folders.push({id:uid(),parentId:currentFolder,name,icon:selectedIcon,color:selectedColor,createdAt:Date.now()});save();closeModal('folderModal');render();toast('Папка сохранена')};
+let editorAttachments=[];
+let selectedEditorImage=null;
+let autoSaveTimer=null;
+let savedEditorRange=null;
+
+function plainTextFromEditor(){
+ return $('noteEditor').innerText.replace(/\u00a0/g,' ').trim();
+}
+function rememberEditorSelection(){
+ const sel=window.getSelection();
+ if(sel && sel.rangeCount && $('noteEditor').contains(sel.anchorNode)){
+   savedEditorRange=sel.getRangeAt(0).cloneRange();
+ }
+}
+function restoreEditorSelection(){
+ const sel=window.getSelection();
+ $('noteEditor').focus();
+ if(savedEditorRange){
+   sel.removeAllRanges();
+   sel.addRange(savedEditorRange);
+ }
+}
+function renderAttachments(){
+ $('attachmentList').innerHTML=editorAttachments.map((a,i)=>`<div class="attachment-chip"><span>📎</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(a.name)}</span><button type="button" data-remove-attachment="${i}">✕</button></div>`).join('');
+ $('attachmentList').querySelectorAll('[data-remove-attachment]').forEach(b=>b.onclick=()=>{
+   editorAttachments.splice(Number(b.dataset.removeAttachment),1);
+   renderAttachments();scheduleAutoSave();
+ });
+}
+function updateImageControls(){
+ const slider=$('imageSize'), label=$('imageSizeValue'), controls=$('imageSizeControls');
+ if(selectedEditorImage && selectedEditorImage.isConnected){
+   controls.hidden=false;
+   let w=parseInt(selectedEditorImage.style.width||'100%');
+   slider.disabled=false;slider.value=Math.min(100,Math.max(20,w));label.textContent=slider.value+'%';
+ } else {
+   controls.hidden=true;slider.disabled=true;label.textContent='—';
+ }
+}
+function scheduleAutoSave(){
+ $('autosaveStatus').textContent='Сохранение…';
+ clearTimeout(autoSaveTimer);
+ autoSaveTimer=setTimeout(()=>persistNote(true),700);
+}
+let pendingNewNoteFolderId=undefined;
+function persistNote(silent=false){
+ const title=$('noteTitle').value.trim();
+ const htmlBody=$('noteEditor').innerHTML.trim();
+ const body=plainTextFromEditor();
+ if(!title && !body && !editorAttachments.length && !db.notes.some(x=>x.id===editingNote&&x.hiddenPhotoNote))return;
+ const now=Date.now();
+ let n=editingNote?db.notes.find(x=>x.id===editingNote):null;
+ if(!n){
+   n={id:uid(),folderId:pendingNewNoteFolderId!==undefined?pendingNewNoteFolderId:currentFolder,title:title||'Без названия',body,bodyHtml:htmlBody,attachments:editorAttachments.slice(),color:selectedNoteColor||'',createdAt:now,updatedAt:now};
+   db.notes.push(n);editingNote=n.id;pendingNewNoteFolderId=undefined;
+ }else{
+   if(!n.createdAt)n.createdAt=n.updatedAt||now;
+   Object.assign(n,{title:title||'Без названия',body,bodyHtml:htmlBody,attachments:editorAttachments.slice(),color:selectedNoteColor||'',updatedAt:now});
+ }
+ try{
+   save();
+   $('autosaveStatus').textContent='Сохранено автоматически';
+ }catch(e){
+   $('autosaveStatus').textContent='Не удалось сохранить — возможно, недостаточно памяти';
+   if(!silent)toast('Не удалось сохранить изменения');
+ }
+}
+function editNote(id=null,targetFolderId=undefined){
+ clearTimeout(autoSaveTimer);
+ editingNote=id;
+ pendingNewNoteFolderId=id?undefined:targetFolderId;
+ let n=id?db.notes.find(x=>x.id===id):null;
+ if(id && !n){toast('Не удалось найти заметку');return}
+ $('noteModalTitle').textContent=n?'Редактировать заметку':'Новая заметка';
+ $('noteTitle').value=n?.title||'';
+ const linkedPhoto=n?.hiddenPhotoNote?db.photos.find(p=>p.id===n.photoId):null;
+ const photoPreview=$('linkedPhotoEditorPreview');
+ photoPreview.hidden=!linkedPhoto;
+ photoPreview.innerHTML=linkedPhoto?`<img src="${linkedPhoto.data}" alt="${esc(linkedPhoto.name||'Фотография')}">`:'';
+ selectedNoteColor=/^#[0-9a-fA-F]{6}$/.test(n?.color||'')?n.color:'';
+ if(n?.bodyHtml){$('noteEditor').innerHTML=n.bodyHtml}
+ else{$('noteEditor').innerHTML=esc(n?.body||'').replace(/\n/g,'<br>')}
+ $('noteEditor').querySelectorAll('input[type=checkbox]').forEach(box=>{box.checked=box.hasAttribute('checked')});
+ editorAttachments=Array.isArray(n?.attachments)?n.attachments.slice():[];
+ savedEditorRange=null;selectedEditorImage=null;updateImageControls();renderAttachments();
+ $('autosaveStatus').textContent='Автосохранение включено';
+ closeModal('viewModal');openModal('noteModal');
+}
+function hslToHex(h,s,l){
+ s/=100;l/=100;const k=n=>(n+h/30)%12;
+ const a=s*Math.min(l,1-l);
+ const f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))));
+ return '#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function hexToRgb(hex){
+ const x=parseInt(hex.slice(1),16);return {r:(x>>16)&255,g:(x>>8)&255,b:x&255};
+}
+function softNoteColor(hex){
+ const {r,g,b}=hexToRgb(hex),mix=v=>Math.round(v*.20+255*.80);
+ return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+function currentPickerColor(){
+ return hslToHex(Number($('noteHue').value),Number($('noteSaturation').value),Number($('noteLightness').value));
+}
+function updateNoteColorPreview(){
+ const c=currentPickerColor();$('noteColorPreview').style.background=c;
+ $('noteColorPreview').title=c;
+}
+let sharedColorTarget='note';
+function getSharedColor(){
+ if(sharedColorTarget==='folder')return selectedColor||'#399B68';
+ if(sharedColorTarget==='event')return selectedEventColor&&selectedEventColor!=='none'?selectedEventColor:'#D69B45';
+ return selectedNoteColor||'#B7DDBB';
+}
+function setSharedColor(value){
+ if(sharedColorTarget==='folder')selectedColor=value;
+ else if(sharedColorTarget==='event')selectedEventColor=value;
+ else selectedNoteColor=value;
+}
+function getSharedColorList(){
+ if(sharedColorTarget==='folder')return db.folderColors;
+ if(sharedColorTarget==='event')return db.eventColors;
+ return db.noteColors;
+}
+function renderNoteColorPalette(){
+ const list=$('noteColorSwatches');if(!list)return;
+ const colors=getSharedColorList()||[],current=getSharedColor();
+ list.innerHTML=colors.map((c,i)=>`<button type="button" class="note-color-swatch ${c.toLowerCase()===current.toLowerCase()?'selected':''}" style="background:${c}" data-shared-color="${c}" aria-label="Применить цвет ${c}"><span class="swatch-remove" data-remove-shared-color="${i}">×</span></button>`).join('');
+ list.querySelectorAll('[data-shared-color]').forEach(b=>b.onclick=e=>{
+  if(e.target.closest('[data-remove-shared-color]'))return;
+  setSharedColor(b.dataset.sharedColor);
+  const v=hexToHsl(b.dataset.sharedColor);
+  $('noteHue').value=v.h;$('noteSaturation').value=v.s;$('noteLightness').value=Math.max(15,Math.min(92,v.l));
+  $('noteColorPreview').style.background=b.dataset.sharedColor;
+  renderNoteColorPalette();
+ });
+ list.querySelectorAll('[data-remove-shared-color]').forEach(b=>b.onclick=e=>{
+  e.stopPropagation();const i=Number(b.dataset.removeSharedColor);
+  getSharedColorList().splice(i,1);
+  save();renderNoteColorPalette();
+ });
+}
+function openNoteColorPicker(target='note',initial=null){
+ sharedColorTarget=target;
+ const current=initial||getSharedColor();
+ const v=hexToHsl(current);
+ $('noteColorModal').querySelector('h3').textContent=target==='folder'?'Цвет папки':target==='event'?'Цвет напоминания':'Цвет заметки';
+ $('clearNoteColor').textContent=target==='event'?'Без отметки':'Без цвета';
+ $('noteHue').value=v.h;$('noteSaturation').value=v.s;$('noteLightness').value=Math.max(15,Math.min(92,v.l));
+ updateNoteColorPreview();renderNoteColorPalette();openModal('noteColorModal');
+}
+['noteHue','noteSaturation','noteLightness'].forEach(id=>$(id).addEventListener('input',updateNoteColorPreview));
+$('noteColorBtn').onclick=()=>openNoteColorPicker('note');
+$('addNoteColor').onclick=()=>{
+ const c=currentPickerColor(),list=getSharedColorList();
+ if(!list.includes(c)){list.push(c);save()}
+ setSharedColor(c);renderNoteColorPalette();updateNoteColorPreview();toast('Цвет добавлен в выбранные');
+};
+$('clearNoteColor').onclick=()=>{
+ if(sharedColorTarget==='event')setSharedColor('none');
+ else if(sharedColorTarget==='folder')setSharedColor(colors[2]);
+ else setSharedColor('');
+ if(sharedColorTarget==='folder')renderPalette();
+ if(sharedColorTarget==='event')setEventColor('none');
+ closeModal('noteColorModal');
+ if(sharedColorTarget==='note')scheduleAutoSave();
+};
+$('applyNoteColor').onclick=()=>{
+ setSharedColor(currentPickerColor());
+ if(sharedColorTarget==='folder')renderPalette();
+ if(sharedColorTarget==='event')setEventColor(selectedEventColor);
+ closeModal('noteColorModal');
+ if(sharedColorTarget==='note')scheduleAutoSave();
+};
+$('noteTitle').addEventListener('input',scheduleAutoSave);
+function convertTypedMarkerToList(ordered,startNumber=1){
+ const editor=$('noteEditor'),sel=window.getSelection();
+ if(!sel || !sel.rangeCount)return;
+ let node=sel.getRangeAt(0).startContainer;
+ let block=node.nodeType===Node.TEXT_NODE?node.parentElement:node;
+ block=block.closest('#noteEditor p,#noteEditor div');
+ if(!block && (node===editor || editor.contains(node))){
+   block=document.createElement('div');
+   if(node===editor){while(editor.firstChild)block.appendChild(editor.firstChild);editor.appendChild(block);}
+   else{node.parentNode.insertBefore(block,node);block.appendChild(node);}
+ }
+ if(!block || block.classList.contains('check-row'))return;
+ const listTag=ordered?'OL':'UL',prev=block.previousElementSibling;
+ let list=null;
+ if(prev && prev.tagName===listTag)list=prev;
+ else{
+   list=document.createElement(listTag);
+   if(ordered)list.setAttribute('start',String(Math.max(1,startNumber||1)));
+   block.parentNode.insertBefore(list,block);
+ }
+ const li=document.createElement('li');
+ while(block.firstChild)li.appendChild(block.firstChild);
+ list.appendChild(li);block.remove();
+ if(list.nextElementSibling && list.nextElementSibling.tagName===listTag){
+   const following=list.nextElementSibling;
+   while(following.firstChild)list.appendChild(following.firstChild);
+   following.remove();
+ }
+ const r=document.createRange();r.selectNodeContents(li);r.collapse(false);
+ sel.removeAllRanges();sel.addRange(r);savedEditorRange=r.cloneRange();
+}
+$('noteEditor').addEventListener('input',()=>{
+ rememberEditorSelection();
+ // Markdown-like shortcuts: "1. " starts an ordered list; "- " or "* " starts bullets.
+ const sel=window.getSelection();
+ if(sel && sel.rangeCount){
+   const r=sel.getRangeAt(0), node=r.startContainer, offset=r.startOffset;
+   if(node.nodeType===Node.TEXT_NODE && offset===node.textContent.length){
+     const prefix=node.textContent.slice(0,offset);
+     const match=prefix.match(/(^|\n)(\s*)(\d+\.|[-*])\s$/);
+     if(match){
+       const marker=match[0];
+       node.deleteData(offset-marker.length,marker.length);
+       const ordered=/\d+\.$/.test(match[3]);
+       const startNumber=ordered?parseInt(match[3],10):1;
+       convertTypedMarkerToList(ordered,startNumber);
+       rememberEditorSelection();
+     }
+   }
+ }
+ scheduleAutoSave();
+});
+// Keep checkbox state in the editor HTML itself; innerHTML is what autosave persists.
+$('noteEditor').addEventListener('change',e=>{
+ const box=e.target;
+ if(box&&box.matches('input[type=checkbox]')){
+  if(box.checked)box.setAttribute('checked','checked');else box.removeAttribute('checked');
+  scheduleAutoSave();
+ }
+},true);
+$('noteEditor').addEventListener('click',e=>{
+ const box=e.target;
+ if(box&&box.matches('input[type=checkbox]'))setTimeout(()=>{if(box.checked)box.setAttribute('checked','checked');else box.removeAttribute('checked');scheduleAutoSave()},0);
+});
+$('noteEditor').addEventListener('keyup',rememberEditorSelection);
+$('noteEditor').addEventListener('mouseup',rememberEditorSelection);
+$('noteEditor').addEventListener('touchend',()=>setTimeout(rememberEditorSelection,0));
+function keepNoteEditorAboveKeyboard(){
+ const modal=$('noteModal');if(!modal)return;
+ const vv=window.visualViewport;
+ const visible=vv?Math.round(vv.height):window.innerHeight;
+ const viewportTop=vv?Math.max(0,Math.round(vv.offsetTop||0)):0;
+ modal.style.setProperty('--note-visible-height',Math.max(220,visible)+'px');
+ modal.style.setProperty('--note-viewport-top',viewportTop+'px');
+ const active=document.activeElement;
+ const isTitle=active===$('noteTitle');
+ const editor=$('noteEditor');
+ const isEditor=active===editor||editor.contains(active)||!!window.getSelection()?.anchorNode&&editor.contains(window.getSelection().anchorNode);
+ const editing=modal.classList.contains('show')&&(isEditor||isTitle);
+ const keyboardVisible=visible<Math.round((window.screen?.height||window.innerHeight)*0.78);
+ modal.classList.toggle('keyboard-open',editing&&keyboardVisible);
+}
+function nudgeCaretIntoView(){
+ const editor=$('noteEditor');
+ if(!editor||document.activeElement!==editor||!editor.contains(window.getSelection()?.anchorNode))return;
+ const sel=window.getSelection();
+ if(!sel||!sel.rangeCount)return;
+ const range=sel.getRangeAt(0).cloneRange();range.collapse(true);
+ let caret=range.getBoundingClientRect();
+ const node=sel.anchorNode;
+ const el=node?(node.nodeType===Node.ELEMENT_NODE?node:node.parentElement):null;
+ const line=el?.closest?.('p,li,div,h1,h2,h3,blockquote')||el;
+ const lineRect=line&&editor.contains(line)?line.getBoundingClientRect():null;
+ const er=editor.getBoundingClientRect(),vv=window.visualViewport;
+ const visibleBottom=Math.min(er.bottom,vv?vv.offsetTop+vv.height:window.innerHeight)-24;
+ const visibleTop=Math.max(er.top,vv?vv.offsetTop:0)+14;
+ if(!caret||(!caret.height&&!caret.width))caret=lineRect;
+ if(!caret)return;
+ if(caret.bottom>visibleBottom){
+  editor.scrollTop+=caret.bottom-visibleBottom+20;
+ }else if(caret.top<visibleTop){
+  editor.scrollTop-=visibleTop-caret.top+14;
+ }
+}
+function scheduleCaretFollow(){
+ requestAnimationFrame(()=>requestAnimationFrame(nudgeCaretIntoView));
+ setTimeout(nudgeCaretIntoView,45);
+}
+const noteEditor=$('noteEditor');
+if(noteEditor){
+ noteEditor.addEventListener('input',()=>{
+  // Run after the browser has inserted the character or new paragraph and moved the caret.
+  scheduleCaretFollow();
+ });
+ noteEditor.addEventListener('keyup',e=>{
+  if(e.key==='Enter'||e.key==='ArrowDown')scheduleCaretFollow();
+ });
+ noteEditor.addEventListener('beforeinput',e=>{
+  if(e.inputType==='insertParagraph'||e.inputType==='insertLineBreak'){
+   setTimeout(scheduleCaretFollow,0);
+  }
+ });
+}
+if(window.visualViewport){
+ window.visualViewport.addEventListener('resize',keepNoteEditorAboveKeyboard);
+ window.visualViewport.addEventListener('scroll',keepNoteEditorAboveKeyboard);
+}
+document.addEventListener('focusin',e=>{if(e.target.closest?.('#noteModal'))setTimeout(keepNoteEditorAboveKeyboard,100)});
+['input','keyup','click','touchend'].forEach(type=>editorEventBind(type));
+function editorEventBind(type){
+ const editor=$('noteEditor');if(!editor)return;
+ editor.addEventListener(type,()=>requestAnimationFrame(keepNoteEditorAboveKeyboard),{passive:true});
+}
+document.addEventListener('selectionchange',()=>{
+ if(document.activeElement===$('noteEditor'))rememberEditorSelection();
+});
+document.addEventListener('focusout',e=>{if(e.target.closest?.('#noteModal'))setTimeout(keepNoteEditorAboveKeyboard,120)});
+
+$('noteEditor').addEventListener('click',e=>{
+ if(e.target.tagName==='IMG'){
+   if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
+   selectedEditorImage=e.target;selectedEditorImage.classList.add('selected-image');
+   updateImageControls();
+ }else if(selectedEditorImage){
+   selectedEditorImage.classList.remove('selected-image');selectedEditorImage=null;updateImageControls();
+ }
+ rememberEditorSelection();
+});
+$('imageSize').oninput=e=>{
+ if(selectedEditorImage){
+   selectedEditorImage.style.width=e.target.value+'%';
+   selectedEditorImage.style.height='auto';
+   $('imageSizeValue').textContent=e.target.value+'%';
+   scheduleAutoSave();
+ }
+};
+document.querySelectorAll('#editorToolbar [data-cmd]').forEach(b=>{
+ b.addEventListener('mousedown',e=>e.preventDefault());
+ b.onclick=()=>{
+   restoreEditorSelection();
+   document.execCommand(b.dataset.cmd,false,null);
+   rememberEditorSelection();scheduleAutoSave();
+ };
+});
+function currentEditorBlock(){
+ const sel=window.getSelection();
+ if(!sel || !sel.rangeCount)return null;
+ let el=sel.getRangeAt(0).startContainer;
+ if(el.nodeType===Node.TEXT_NODE)el=el.parentElement;
+ return el && el.closest('#noteEditor p,#noteEditor h1,#noteEditor h2,#noteEditor h3,#noteEditor div,#noteEditor li');
+}
+function applyBlockFormat(tag){
+ restoreEditorSelection();
+ const block=currentEditorBlock();
+ if(!block){scheduleAutoSave();return}
+ // Keep list item semantics intact so numbering never restarts at every row.
+ if(block.tagName==='LI'){
+   if(tag==='h2'){block.style.fontSize='1.35em';block.style.fontWeight='700'}
+   else if(tag==='h3'){block.style.fontSize='1.15em';block.style.fontWeight='650'}
+   else{block.style.fontSize='';block.style.fontWeight=''}
+ }else{
+   const target=tag==='p'?'p':tag;
+   if(block.tagName.toLowerCase()!==target){
+     const replacement=document.createElement(target);
+     while(block.firstChild)replacement.appendChild(block.firstChild);
+     block.replaceWith(replacement);
+     const sel=window.getSelection(),r=document.createRange();
+     r.selectNodeContents(replacement);r.collapse(false);
+     sel.removeAllRanges();sel.addRange(r);
+   }
+ }
+ rememberEditorSelection();scheduleAutoSave();
+}
+$('blockFormat').onchange=e=>applyBlockFormat(e.target.value);
+function makeChecklistRow(){
+ const row=document.createElement('div');row.className='check-row';
+ const box=document.createElement('input');box.type='checkbox';box.setAttribute('contenteditable','false');
+ const text=document.createElement('span');text.className='check-text';text.setAttribute('contenteditable','true');
+ row.append(box,text);
+ return row;
+}
+function focusChecklistText(text){
+ const sel=window.getSelection(),range=document.createRange();
+ range.selectNodeContents(text);range.collapse(false);
+ sel.removeAllRanges();sel.addRange(range);
+ $('noteEditor').focus();rememberEditorSelection();
+}
+$('checklistBtn').onclick=()=>{
+ const editor=$('noteEditor');restoreEditorSelection();
+ const sel=window.getSelection();
+ let current=sel&&sel.rangeCount?sel.getRangeAt(0).startContainer:null;
+ let node=current&&current.nodeType===Node.TEXT_NODE?current.parentElement:current;
+ const currentRow=node&&node.closest?node.closest('.check-row'):null;
+ const row=makeChecklistRow();
+ if(currentRow&&editor.contains(currentRow)){
+   currentRow.insertAdjacentElement('afterend',row);
+ }else{
+   const range=sel&&sel.rangeCount?sel.getRangeAt(0):null;
+   if(range&&editor.contains(range.startContainer)){
+     range.deleteContents();range.insertNode(row);
+   }else editor.append(row);
+ }
+ focusChecklistText(row.querySelector('.check-text'));scheduleAutoSave();
+};
+// Enter creates the next checkbox row; Shift+Enter adds a line within the same item.
+$('noteEditor').addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
+ let node=sel.getRangeAt(0).startContainer;
+ if(node.nodeType===Node.TEXT_NODE)node=node.parentElement;
+ const text=node&&node.closest?node.closest('.check-text'):null;
+ if(!text||!$('noteEditor').contains(text))return;
+ e.preventDefault();
+ if(e.shiftKey){
+   document.execCommand('insertLineBreak',false,null);
+   rememberEditorSelection();scheduleAutoSave();return;
+ }
+ const row=text.closest('.check-row'),next=makeChecklistRow();
+ row.insertAdjacentElement('afterend',next);
+ focusChecklistText(next.querySelector('.check-text'));scheduleAutoSave();
+});
+function insertImageFile(file){
+ if(!file)return;
+ if(!file.type.startsWith('image/')){toast('Это не изображение');return}
+ if(file.size>15*1024*1024){toast('Фото слишком большое (максимум 15 МБ)');return}
+ const reader=new FileReader();
+ reader.onload=()=>{
+   const source=reader.result,image=new Image();
+   image.onload=()=>{
+     const maxSide=1800,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+     const canvas=document.createElement('canvas');
+     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+     const dataUrl=file.type==='image/png'?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',0.84);
+     const editor=$('noteEditor');editor.focus();
+     const img=document.createElement('img');img.src=dataUrl;img.alt=file.name;img.style.width='100%';
+     let range=null;const sel=window.getSelection();
+     if(savedEditorRange && editor.contains(savedEditorRange.startContainer))range=savedEditorRange.cloneRange();
+     else if(sel && sel.rangeCount && editor.contains(sel.anchorNode))range=sel.getRangeAt(0).cloneRange();
+     if(range){
+       range.deleteContents();range.insertNode(img);
+       const after=document.createElement('div');after.appendChild(document.createElement('br'));img.after(after);
+       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
+       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
+     }else{
+       editor.appendChild(img);
+       const after=document.createElement('div');after.appendChild(document.createElement('br'));editor.appendChild(after);
+       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
+       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
+     }
+     if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
+     selectedEditorImage=img;img.classList.add('selected-image');
+     updateImageControls();scheduleAutoSave();toast('Фотография вставлена в текст');
+   };
+   image.onerror=()=>toast('Не удалось обработать фотографию');image.src=source;
+ };
+ reader.onerror=()=>toast('Не удалось прочитать фотографию');reader.readAsDataURL(file);
+}
+$('imageBtn').onclick=()=>{
+ rememberEditorSelection();
+ $('imageInput').click();
+};
+$('imageInput').onchange=e=>{
+ const file=e.target.files && e.target.files[0];
+ e.target.value='';
+ insertImageFile(file);
+};
+$('attachBtn').onclick=()=>{
+ rememberEditorSelection();
+ $('fileInput').click();
+};
+$('fileInput').onchange=e=>{
+ const files=Array.from(e.target.files||[]);e.target.value='';
+ files.forEach(file=>{
+   // Images are always embedded inline, even if selected through the generic
+   // Android file picker. Only non-image documents become attachment chips.
+   if(file.type.startsWith('image/')){
+     insertImageFile(file);
+     return;
+   }
+   if(file.size>1200000){toast('Файл '+file.name+' слишком большой для этой версии');return}
+   const reader=new FileReader();
+   reader.onload=()=>{editorAttachments.push({name:file.name,type:file.type,data:reader.result,size:file.size});renderAttachments();scheduleAutoSave()};
+   reader.readAsDataURL(file);
+ });
+};
+$('saveNote').onclick=()=>{
+ const title=$('noteTitle').value.trim(),body=plainTextFromEditor();
+ if(!title&&!body&&!editorAttachments.length){toast('Добавь текст или файл');return}
+ clearTimeout(autoSaveTimer);
+ persistNote(false);
+ closeModal('noteModal');render();toast('Заметка сохранена');
+};
+let moveTarget=null;
+function openMoveDialog(type,id){
+ moveTarget={type,id};
+ const isFolder=type==='folder';
+ const item=isFolder?db.folders.find(x=>x.id===id):db.notes.find(x=>x.id===id);
+ if(!item)return;
+ $('moveModalTitle').textContent=isFolder?'Переместить папку':'Переместить заметку';
+ $('moveModalHint').textContent=isFolder?'Выбери новое место для папки. Все её заметки и вложенные папки переместятся вместе с ней.':'Выбери папку, в которой должна находиться эта заметка.';
+ const oldPath=isFolder?folderPath(item.parentId):folderPath(item.folderId);
+ $('moveCurrent').innerHTML=`Сейчас находится: <b>${oldPath.length?'Главная › '+oldPath.map(x=>esc(x.name)).join(' › '):'Главная'}</b>`;
+ const excluded=isFolder?new Set([id,...descendants(id)]):new Set();
+ const options=[{value:'__root__',label:'Главная',depth:0,parentId:null,icon:'⌂',color:null,hasChildren:false}];
+ function addChildren(parent,depth){
+   db.folders.filter(f=>f.parentId===parent&&!f.deletedAt&&!excluded.has(f.id)).sort((a,b)=>a.name.localeCompare(b.name,'ru')).forEach(f=>{
+     const hasChildren=db.folders.some(x=>x.parentId===f.id&&!x.deletedAt&&!excluded.has(x.id));
+     options.push({value:f.id,label:f.name,depth,parentId:parent,icon:f.icon||'📁',color:f.color||null,hasChildren});
+     addChildren(f.id,depth+1);
+   });
+ }
+ addChildren(null,1);
+ moveDestinationOptions=options;
+ selectedMoveDestination='__root__';
+ if(isFolder && item.parentId && !excluded.has(item.parentId))selectedMoveDestination=item.parentId;
+ if(!isFolder && item.folderId && !excluded.has(item.folderId))selectedMoveDestination=item.folderId;
+ moveExpandedFolders=new Set();
+ let selectedItem=moveDestinationOptions.find(o=>o.value===selectedMoveDestination);
+ while(selectedItem&&selectedItem.parentId){moveExpandedFolders.add(selectedItem.parentId);selectedItem=moveDestinationOptions.find(o=>o.value===selectedItem.parentId)}
+ renderMoveDestinationList();
+ openModal('moveModal');
+}
+let moveDestinationOptions=[],selectedMoveDestination='__root__',moveExpandedFolders=new Set();
+function renderMoveDestinationList(){
+ const byId=new Map(moveDestinationOptions.map(o=>[o.value,o]));
+ const visible=moveDestinationOptions.filter(o=>{
+  let parent=o.parentId;
+  while(parent){if(!moveExpandedFolders.has(parent))return false;parent=byId.get(parent)?.parentId||null}
+  return true;
+ });
+ $('moveDestinationList').innerHTML=visible.map(o=>`
+ <div class="move-destination-option ${o.value===selectedMoveDestination?'selected':''}" data-move-destination="${esc(o.value)}" role="option" aria-selected="${o.value===selectedMoveDestination}" style="padding-left:${9+Math.max(0,o.depth-1)*17}px">
+  <button type="button" class="move-tree-toggle" data-move-toggle="${esc(o.value)}" ${o.hasChildren?'':'disabled'} aria-label="${moveExpandedFolders.has(o.value)?'Свернуть':'Раскрыть'} папку">${o.hasChildren?(moveExpandedFolders.has(o.value)?'▾':'▸'):''}</button>
+  <span class="move-folder-icon" style="${o.color?`background:${o.color}22;color:${o.color}`:''}">${esc(o.icon)}</span>
+  <span class="move-folder-name" data-move-name="${esc(o.value)}">${esc(o.label)}</span>
+ </div>`).join('');
+ $('moveDestinationList').querySelectorAll('[data-move-destination]').forEach(row=>row.onclick=()=>{
+  selectedMoveDestination=row.dataset.moveDestination;renderMoveDestinationList();
+ });
+ const toggleMoveFolder=id=>{
+  if(moveExpandedFolders.has(id))moveExpandedFolders.delete(id);else moveExpandedFolders.add(id);
+  renderMoveDestinationList();
+ };
+ $('moveDestinationList').querySelectorAll('[data-move-toggle]').forEach(btn=>btn.onclick=e=>{
+  e.stopPropagation();toggleMoveFolder(btn.dataset.moveToggle);
+ });
+ $('moveDestinationList').querySelectorAll('[data-move-name]').forEach(name=>name.onclick=e=>{
+  e.stopPropagation();const option=moveDestinationOptions.find(o=>o.value===name.dataset.moveName);
+  if(option?.hasChildren)toggleMoveFolder(option.value);
+  else {selectedMoveDestination=option.value;renderMoveDestinationList();}
+ });
+}
+$('confirmMove').onclick=()=>{
+ if(!moveTarget)return;
+ const destination=selectedMoveDestination==='__root__'?null:selectedMoveDestination;
+ if(moveTarget.type==='folder'){
+   const f=db.folders.find(x=>x.id===moveTarget.id);
+   if(destination===f.id || (destination && descendants(f.id).includes(destination))){toast('Нельзя переместить папку внутрь самой себя');return}
+   f.parentId=destination;
+ }else{
+   const n=db.notes.find(x=>x.id===moveTarget.id);if(!n)return;
+   const oldFolder=n.folderId??null;
+   n.folderId=destination;
+   if(n.hiddenPhotoNote){
+    const ph=db.photos.find(x=>x.id===n.photoId);
+    if(ph){
+     ph.parentId=destination;
+     const oldKey=oldFolder||'root',newKey=destination||'root';
+     if(oldKey!==newKey){
+      db.homeOrder[oldKey]=(db.homeOrder[oldKey]||[]).filter(x=>x!=='photo:'+ph.id);
+      db.homeOrder[newKey]=db.homeOrder[newKey]||[];
+      if(!db.homeOrder[newKey].includes('photo:'+ph.id))db.homeOrder[newKey].push('photo:'+ph.id);
+     }
+    }
+   }
+ }
+ save();closeModal('moveModal');closeModal('viewModal');moveTarget=null;render();toast('Перемещено');
+};
+function viewNote(id){
+ viewingNote=id;let n=db.notes.find(x=>x.id===id);if(!n)return;
+ const linkedPhoto=n.hiddenPhotoNote?db.photos.find(p=>p.id===n.photoId):null;
+ $('viewTitle').textContent=n.title||linkedPhoto?.name||'Без названия';
+ $('viewDates').innerHTML=`<div>Создана: <strong style="color:#555;font-weight:600">${formatDate(n.createdAt||n.updatedAt)}</strong></div><div>Изменена: <strong style="color:#555;font-weight:600">${formatDate(n.updatedAt||n.createdAt)}</strong></div>`;
+ if(linkedPhoto){
+  const photoHtml=`<img src="${linkedPhoto.data}" alt="${esc(linkedPhoto.name||'Фотография')}" style="display:block;width:100%;height:auto;max-height:none;object-fit:contain;border-radius:14px">`;
+  const textHtml=n.bodyHtml||(n.body?`<div>${esc(n.body).replace(/\n/g,'<br>')}</div>`:'');
+  $('viewBody').innerHTML=photoHtml+(textHtml?`<div style="margin-top:12px;line-height:1.65;color:#555">${textHtml}</div>`:'');
+ }else if(n.bodyHtml)$('viewBody').innerHTML=n.bodyHtml;else $('viewBody').textContent=n.body||'Пустая заметка';
+ $('viewAttachments').innerHTML=(n.attachments||[]).map(a=>`<a href="${a.data}" download="${esc(a.name)}">📎 ${esc(a.name)} · Скачать</a>`).join('');
+ $('viewBody').querySelectorAll('input[type="checkbox"]').forEach(box=>{box.disabled=true;box.tabIndex=-1;});
+ $('viewScroll').scrollTop=0;
+ openModal('viewModal');
+}
+$('closeView').onclick=()=>closeModal('viewModal');
+// Close the note preview when the user taps the dimmed area outside the card.
+$('viewModal').addEventListener('click',e=>{
+ if(e.target===$('viewModal')) closeModal('viewModal');
+});
+$('editNote').onclick=()=>editNote(viewingNote);
+$('moveNote').onclick=()=>openMoveDialog('note',viewingNote);
+$('deleteNote').onclick=()=>openModal('deleteNoteConfirmModal');
+$('confirmDeleteNote').onclick=()=>{
+ const n=db.notes.find(x=>x.id===viewingNote);
+ if(!n)return;
+ if(n.hiddenPhotoNote){
+  const photoId=n.photoId;
+  db.photos=db.photos.filter(p=>p.id!==photoId);
+  db.notes=db.notes.filter(x=>x.id!==n.id);
+  db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+photoId)]));
+  save();closeModal('deleteNoteConfirmModal');closeModal('viewModal');render();toast('Фотография удалена');return;
+ }
+ n.deletedAt=Date.now();db.trash.push({type:'note',id:n.id,deletedAt:n.deletedAt});
+ save();closeModal('deleteNoteConfirmModal');closeModal('viewModal');render();toast('Перемещено в корзину');
+};
+function descendants(id){let ids=[id];db.folders.filter(f=>f.parentId===id).forEach(f=>ids.push(...descendants(f.id)));return ids}
+$('moveContents').onclick=()=>{let f=db.folders.find(x=>x.id===editingFolder);db.folders.filter(x=>x.parentId===editingFolder).forEach(x=>x.parentId=f.parentId);db.notes.filter(x=>x.folderId===editingFolder).forEach(x=>x.folderId=f.parentId);f.deletedAt=Date.now();db.trash.push({type:'folder',id:f.id,deletedAt:f.deletedAt});save();closeModal('confirmModal');render();toast('Содержимое перенесено')};
+$('deleteContents').onclick=()=>{let ids=descendants(editingFolder),now=Date.now();ids.forEach(id=>{let f=db.folders.find(x=>x.id===id);if(f)f.deletedAt=now;db.trash.push({type:'folder',id,deletedAt:now})});db.notes.filter(n=>ids.includes(n.folderId)).forEach(n=>{n.deletedAt=now;db.trash.push({type:'note',id:n.id,deletedAt:now})});save();closeModal('confirmModal');if(ids.includes(currentFolder))currentFolder=null;render();toast('Перемещено в корзину')};
+function renderTrash(){let items=db.trash.filter(t=>Date.now()-t.deletedAt<30*86400000);$('trashItems').innerHTML=items.map(t=>{let o=t.type==='note'?db.notes.find(x=>x.id===t.id):db.folders.find(x=>x.id===t.id);return o?`<div class="note"><span>${t.type==='note'?'▤':'📁'}</span><span style="flex:1">${esc(o.title||o.name)}</span><button class="small-action" data-restore="${t.type}:${t.id}">Восстановить</button></div>`:''}).join('')||'<div class="empty">Корзина пуста</div>';$('trashItems').querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{let [type,id]=b.dataset.restore.split(':');let o=(type==='note'?db.notes:db.folders).find(x=>x.id===id);if(o){delete o.deletedAt;db.trash=db.trash.filter(t=>!(t.type===type&&t.id===id));save();renderTrash();render();toast('Восстановлено')}})}
+$('emptyTrash').onclick=()=>{if(!confirm('Удалить содержимое корзины окончательно?'))return;let ids=db.trash;db.notes=db.notes.filter(n=>!ids.some(t=>t.type==='note'&&t.id===n.id));db.folders=db.folders.filter(f=>!ids.some(t=>t.type==='folder'&&t.id===f.id));db.trash=[];save();renderTrash();render();toast('Корзина очищена')};
+let calendarCursor=new Date();calendarCursor.setDate(1);
+let calendarSelected=new Date();
+function setBottomTab(tab){
+ const music=tab==='music',calendar=tab==='calendar';
+ $('musicScreen').classList.toggle('visible',music);
+ $('calendarScreen').classList.toggle('visible',calendar);
+ $('fab').style.display=(music||calendar)?'none':'';
+ $('homeNav').classList.toggle('active',tab==='home');
+ $('musicNav').classList.toggle('active',music);
+ $('calendarNav').classList.toggle('active',calendar);
+}
+function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function updateCalendarNavDate(){
+ const now=new Date();
+ $('calendarNavDay').textContent=String(now.getDate());
+ $('calendarNavMonth').textContent=now.toLocaleDateString('ru-RU',{month:'short'}).replace('.','').toUpperCase();
+}
+updateCalendarNavDate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateCalendarNavDate()});
+window.addEventListener('focus',updateCalendarNavDate);
+
+// Android native notifications and best-effort calendar reminders.
+// The HTML bridge can display notifications, but cannot register persistent OS alarms.
+function showNativeNotification(title,message,eventId){
+ try{
+  if(window.AndroidAPI&&typeof window.AndroidAPI.showNotification==='function'){
+   window.AndroidAPI.showNotification(String(title||'Шкафчик'),String(message||''),String(eventId||''));
+   return true;
+  }
+ }catch(err){console.warn('Android notification error',err)}
+ return false;
+}
+window.addEventListener('notificationResult',function(event){
+ const result=event.detail||{};
+ const status=$('notificationStatus');
+ if(status){
+  if(result.success)status.textContent='Android успешно принял уведомление.';
+  else if(result.error==='permission_denied')status.textContent='Android запретил уведомления. Проверь разрешение в настройках телефона.';
+  else status.textContent='Не удалось отправить уведомление: '+(result.error||'неизвестная ошибка');
+ }
+});
+$('exactAlarmBtn').onclick=()=>{
+ if(window.AndroidAPI&&typeof window.AndroidAPI.requestExactAlarmAccess==='function'){
+  window.AndroidAPI.requestExactAlarmAccess();
+  $('notificationStatus').textContent='Открыл настройки точных будильников Android. Разреши доступ и вернись в приложение.';
+ }else $('notificationStatus').textContent='Функция доступна только в установленном Android-приложении.';
+};
+$('notificationSettingsBtn').onclick=()=>{
+ if(window.AndroidAPI&&typeof window.AndroidAPI.requestNotificationPermission==='function'){
+  window.AndroidAPI.requestNotificationPermission();
+  $('notificationStatus').textContent='Проверь разрешение на уведомления в Android.';
+ }else $('notificationStatus').textContent='Открой настройки уведомлений Android для приложения.';
+};
+window.exactAlarmPermissionResult=function(granted){
+ const s=$('notificationStatus');
+ if(s)s.textContent=granted?'Точные будильники разрешены. Расписание обновлено.':'Точные будильники пока не разрешены. Напоминания могут приходить с задержкой.';
+};
+window.notificationPermissionResult=function(granted){
+ const s=$('notificationStatus');
+ if(s)s.textContent=granted?'Уведомления разрешены.':'Уведомления запрещены Android. Разреши их в настройках приложения.';
+};
+$('testNotificationBtn').onclick=()=>{
+ const ok=showNativeNotification('Шкафчик','Уведомления работают. Можно настраивать напоминания о событиях.');
+ $('notificationStatus').textContent=ok?'Запрос отправлен Android. Подожди несколько секунд.':'Android API не найден. Открой APK, собранный конструктором с включёнными уведомлениями.';
+};
+function scanCalendarReminders(){
+ if(!Array.isArray(db.events)||!db.events.length)return;
+ const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+ const sent=Array.isArray(db.notificationSent)?db.notificationSent:[];
+ let changed=false;
+ for(let offset=0;offset<=1;offset++){
+  const day=new Date(today.getFullYear(),today.getMonth(),today.getDate()+offset,12);
+  const keyDate=dayKey(day);
+  for(const ev of db.events){
+   if(!eventOccursOn(ev,day))continue;
+   const parts=(ev.time||'09:00').split(':').map(Number);
+   const eventAt=new Date(day.getFullYear(),day.getMonth(),day.getDate(),parts[0]||0,parts[1]||0);
+   const remindAt=new Date(eventAt.getTime()-(Number(ev.reminder)||0)*60000);
+   const dedupe=String(ev.id)+'|'+keyDate;
+   if(sent.includes(dedupe))continue;
+   // Send only near the reminder moment; do not fire stale reminders after an event.
+   if(now>=remindAt && now<=new Date(eventAt.getTime()+5*60000)){
+    const message=[ev.description||'', 'Время: '+(ev.time||'09:00')].filter(Boolean).join('\n');
+    if(showNativeNotification(ev.title||'Напоминание',message,ev.id)){
+     sent.push(dedupe);changed=true;
+    }
+   }
+  }
+ }
+ if(changed){db.notificationSent=sent.slice(-500);save();}
+}
+let reminderScanTimer=null;
+function startReminderScanner(){
+ if(reminderScanTimer)clearInterval(reminderScanTimer);
+ // В Android расписанием управляет системный AlarmManager; JS-проверка остаётся
+ // только для запуска приложения в браузере и не дублирует системные уведомления.
+ if(window.AndroidAPI&&typeof window.AndroidAPI.syncReminders==='function')return;
+ scanCalendarReminders();
+ reminderScanTimer=setInterval(scanCalendarReminders,15000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanCalendarReminders()});
+window.addEventListener('focus',scanCalendarReminders);
+
+function eventOccursOn(ev,date){
+ const base=new Date(ev.date+'T12:00:00'), target=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12);
+ if(target<new Date(base.getFullYear(),base.getMonth(),base.getDate(),12))return false;
+ const diff=Math.round((target-base)/86400000);
+ if(ev.repeat==='daily')return true;
+ if(ev.repeat==='weekly')return diff%7===0;
+ if(ev.repeat==='monthly')return target.getDate()===base.getDate();
+ if(ev.repeat==='yearly')return target.getDate()===base.getDate()&&target.getMonth()===base.getMonth();
+ return diff===0;
+}
+function renderCalendar(){
+ const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth();
+ $('calendarMonth').textContent=calendarCursor.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+ const first=new Date(y,m,1),offset=(first.getDay()+6)%7,start=new Date(y,m,1-offset);
+ const today=dayKey(new Date()),selected=dayKey(calendarSelected);
+ const dates=Array.from({length:42},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));
+ $('calendarDays').innerHTML=dates.map(d=>{
+   const key=dayKey(d),dayNotes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote&&[n.createdAt,n.updatedAt].some(t=>t&&dayKey(new Date(t))===key));
+   const dayEvents=db.events.filter(ev=>eventOccursOn(ev,d));
+   const visibleEventMarkers=dayEvents.filter(ev=>ev.color!=='none').slice(0,10);
+   const visibleNoteMarkers=dayNotes.slice(0,10);
+   const eventMarkers=visibleEventMarkers.map(ev=>`<i class="calendar-marker-event" style="background:${/^#[0-9a-f]{6}$/i.test(ev.color||'')?ev.color:'#D69B45'}"></i>`).join('');
+   const noteMarkers=visibleNoteMarkers.map(()=>'<i class="calendar-marker-note"></i>').join('');
+   const markers=`<span class="calendar-markers"><span class="calendar-marker-row">${eventMarkers}</span><span class="calendar-marker-row">${noteMarkers}</span></span>`;
+   return `<button class="calendar-day ${d.getMonth()!==m?'muted':''} ${key===today?'today':''} ${key===selected?'selected':''}" data-day="${key}">${d.getDate()}${markers}</button>`;
+ }).join('');
+ $('calendarDays').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+   const [yy,mm,dd]=b.dataset.day.split('-').map(Number);calendarSelected=new Date(yy,mm-1,dd);calendarCursor=new Date(yy,mm-1,1);renderCalendar();
+ });
+ const key=dayKey(calendarSelected);
+ const matches=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote&&[n.createdAt,n.updatedAt].some(t=>t&&dayKey(new Date(t))===key));
+ const dayEvents=db.events.filter(ev=>eventOccursOn(ev,calendarSelected)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ $('calendarDayNotes').innerHTML=`<div class="calendar-day-title">${calendarSelected.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</div>`+
+ (dayEvents.length?dayEvents.map(ev=>`<button class="calendar-event" data-calendar-event="${ev.id}"><i class="event-dot" style="--event-color:${ev.color==="none"?"transparent":(/^#[0-9a-f]{6}$/i.test(ev.color||"")?ev.color:"#D69B45")}"></i><span class="event-main"><strong>${esc(ev.title)}</strong><small>${esc(ev.time||'Весь день')}${ev.repeat&&ev.repeat!=='none'?' · '+({daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[ev.repeat]):''}</small></span></button>`).join(''):'')+
+ (matches.length?matches.map(n=>`<button class="calendar-note" data-calendar-note="${n.id}"><span>📝 ${esc(n.title||'Без названия')}</span><small>${n.updatedAt&&dayKey(new Date(n.updatedAt))===key?'Изменена':'Создана'}</small></button>`).join(''):'')+
+ (!dayEvents.length&&!matches.length?'<div class="empty">На эту дату заметок и событий нет</div>':'');
+ $('calendarDayNotes').querySelectorAll('[data-calendar-note]').forEach(b=>b.onclick=()=>viewNote(b.dataset.calendarNote));
+ $('calendarDayNotes').querySelectorAll('[data-calendar-event]').forEach(b=>{
+  let pressTimer=null,didLongPress=false,pressX=0,pressY=0;
+  const cancelEventPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+  b.style.webkitUserSelect='none';b.style.userSelect='none';b.style.touchAction='pan-y';
+  b.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+   cancelEventPress();didLongPress=false;pressX=e.clientX;pressY=e.clientY;
+   pressTimer=setTimeout(()=>{didLongPress=true;pressTimer=null;openCalendarEventActions(b.dataset.calendarEvent);},550);
+  });
+  b.addEventListener('pointermove',e=>{if(pressTimer&&(Math.abs(e.clientX-pressX)>12||Math.abs(e.clientY-pressY)>12))cancelEventPress();});
+  b.addEventListener('pointerup',cancelEventPress);
+  b.addEventListener('pointercancel',cancelEventPress);
+  b.addEventListener('contextmenu',e=>{e.preventDefault();cancelEventPress();didLongPress=true;openCalendarEventActions(b.dataset.calendarEvent);});
+  b.addEventListener('click',e=>{if(didLongPress){e.preventDefault();e.stopImmediatePropagation();didLongPress=false;return;}editCalendarEvent(b.dataset.calendarEvent);},true);
+ });
+}
+let calendarActionEventId=null;
+function openCalendarEventActions(id){
+ const ev=(db.events||[]).find(x=>String(x.id)===String(id));
+ if(!ev)return;
+ calendarActionEventId=ev.id;
+ let wrap=$('calendarEventActions');
+ if(!wrap){
+  wrap=document.createElement('div');wrap.className='modal-wrap';wrap.id='calendarEventActions';
+  wrap.innerHTML=`<div class="modal"><h3 id="calendarEventActionsTitle"></h3><p style="color:var(--muted);margin:0 0 16px">Что сделать с этим напоминанием?</p><div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="secondary" id="calendarEventEditAction">Редактировать</button><button type="button" class="danger" id="calendarEventDeleteAction">Удалить</button></div><div class="actions"><button type="button" class="secondary" id="calendarEventCancelAction">Отмена</button></div></div>`;
+  document.body.appendChild(wrap);
+  $('calendarEventCancelAction').onclick=()=>closeModal('calendarEventActions');
+  $('calendarEventEditAction').onclick=()=>{const selected=calendarActionEventId;closeModal('calendarEventActions');editCalendarEvent(selected);};
+  $('calendarEventDeleteAction').onclick=()=>{
+   const selected=calendarActionEventId;
+   const item=(db.events||[]).find(x=>String(x.id)===String(selected));
+   if(!item)return;
+   if(!confirm('Удалить напоминание «'+(item.title||'Без названия')+'»?'))return;
+   db.events=db.events.filter(x=>String(x.id)!==String(selected));
+   save();closeModal('calendarEventActions');renderCalendar();toast('Напоминание удалено');
+  };
+  wrap.addEventListener('click',e=>{if(e.target===wrap)closeModal('calendarEventActions');});
+ }
+ $('calendarEventActionsTitle').textContent=ev.title||'Без названия';
+ openModal('calendarEventActions');
+}
+let editingCalendarEvent=null;
+let selectedEventColor='#D69B45';
+function setEventColor(color){
+ selectedEventColor=color;
+ $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.classList.toggle('selected',b.dataset.eventColor===color));
+ if(typeof renderEventSavedColors==='function')renderEventSavedColors();
+}
+$('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.onclick=()=>setEventColor(b.dataset.eventColor));
+function renderEventSavedColors(){
+ const box=$('eventSavedColors');if(!box)return;
+ box.innerHTML=(db.eventColors||[]).map((c,i)=>`<span class="saved-color-item"><button type="button" class="event-color-swatch ${selectedEventColor===c?'selected':''}" style="--swatch:${c}" data-event-saved-color="${c}" aria-label="Применить цвет"></button><button type="button" class="saved-color-remove" data-event-color-remove="${i}" aria-label="Удалить сохранённый цвет">×</button></span>`).join('')||'<span class="saved-color-empty">Сохранённых цветов пока нет</span>';
+ box.querySelectorAll('[data-event-saved-color]').forEach(b=>b.onclick=()=>{setEventColor(b.dataset.eventSavedColor);renderEventSavedColors()});
+ box.querySelectorAll('[data-event-color-remove]').forEach(b=>b.onclick=()=>{db.eventColors.splice(Number(b.dataset.eventColorRemove),1);save();renderEventSavedColors()});
+}
+renderEventSavedColors();
+
+
+function currentClockValue(){
+ const d=new Date();
+ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+let timeWheelValue={hour:0,minute:0};
+function buildTimeWheel(id,max,value){
+ const el=$(id);
+ const items=['<div class="time-wheel-spacer"></div>'];
+ for(let i=0;i<max;i++){
+  const label=String(i).padStart(2,'0');
+  items.push(`<div class="time-wheel-option" data-wheel-value="${i}">${label}</div>`);
+ }
+ items.push('<div class="time-wheel-spacer"></div>');
+ el.innerHTML=items.join('');
+ el.style.scrollSnapType='none';
+ el.scrollTop=0;
+ el.querySelectorAll('[data-wheel-value]').forEach(item=>item.onclick=()=>{
+  const target=Number(item.dataset.wheelValue)*44;
+  el.style.scrollSnapType='none';
+  el.scrollTo({top:target,behavior:'smooth'});
+ });
+ el.onscroll=()=>updateTimeWheelSelection(id);
+}
+function updateTimeWheelSelection(id){
+ const el=$(id);if(!el)return;
+ const value=Math.max(0,Math.min(el.querySelectorAll('[data-wheel-value]').length-1,Math.round(el.scrollTop/44)));
+ el.querySelectorAll('[data-wheel-value]').forEach(item=>item.classList.toggle('selected',Number(item.dataset.wheelValue)===value));
+ if(id==='timeHourWheel')timeWheelValue.hour=value;else timeWheelValue.minute=value;
+}
+function openEventTimePicker(){
+ const field=$('eventTime');
+ const raw=(field&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(field.value||''))?field.value:currentClockValue();
+ const parts=raw.split(':').map(Number);
+ timeWheelValue={
+  hour:Number.isFinite(parts[0])?Math.max(0,Math.min(23,parts[0])):0,
+  minute:Number.isFinite(parts[1])?Math.max(0,Math.min(59,parts[1])):0
+ };
+ const overlay=$('eventTimeWheel');
+ if(!overlay)return;
+ buildTimeWheel('timeHourWheel',24,timeWheelValue.hour);
+ buildTimeWheel('timeMinuteWheel',60,timeWheelValue.minute);
+ overlay.classList.add('open');
+ overlay.style.display='flex';
+ overlay.setAttribute('aria-hidden','false');
+ document.documentElement.classList.add('time-picker-open');
+ document.body.classList.add('time-picker-open');
+ // Wait for the overlay and wheel columns to be laid out before setting scroll positions.
+ const placeWheels=()=>{
+  const h=$('timeHourWheel'),m=$('timeMinuteWheel');
+  if(!h||!m)return;
+  h.style.scrollSnapType='none';m.style.scrollSnapType='none';
+  h.scrollTop=timeWheelValue.hour*44;
+  m.scrollTop=timeWheelValue.minute*44;
+  requestAnimationFrame(()=>{
+   h.scrollTop=timeWheelValue.hour*44;
+   m.scrollTop=timeWheelValue.minute*44;
+   updateTimeWheelSelection('timeHourWheel');
+   updateTimeWheelSelection('timeMinuteWheel');
+   requestAnimationFrame(()=>{
+    h.style.scrollSnapType='y mandatory';
+    m.style.scrollSnapType='y mandatory';
+   });
+  });
+ };
+ requestAnimationFrame(()=>requestAnimationFrame(placeWheels));
+}
+function closeEventTimePicker(){
+ const overlay=$('eventTimeWheel');
+ if(!overlay)return;
+ overlay.classList.remove('open');
+ overlay.style.display='none';
+ overlay.setAttribute('aria-hidden','true');
+ document.body.classList.remove('time-picker-open');
+ document.documentElement.classList.remove('time-picker-open');
+}
+const cancelTimeButton=$('cancelEventTime');
+if(cancelTimeButton)cancelTimeButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopPropagation();closeEventTimePicker();
+});
+const confirmTimeButton=$('confirmEventTime');
+if(confirmTimeButton)confirmTimeButton.addEventListener('click',e=>{
+ e.preventDefault();e.stopPropagation();
+ const field=$('eventTime');
+ if(field){
+  field.value=String(timeWheelValue.hour).padStart(2,'0')+':'+String(timeWheelValue.minute).padStart(2,'0');
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  field.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ closeEventTimePicker();
+});
+const timeWheelOverlay=$('eventTimeWheel');
+if(timeWheelOverlay)timeWheelOverlay.addEventListener('click',e=>{
+ if(e.target===timeWheelOverlay)closeEventTimePicker();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && $('eventTimeWheel')?.classList.contains('open'))closeEventTimePicker();
+});
+
+
+const dateWheelState={day:1,month:1,year:new Date().getFullYear()};
+const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function daysInMonth(y,m){return new Date(y,m,0).getDate()}
+function buildDateWheel(id,values,selected,fmt){const el=$(id);el.innerHTML='<div class="date-spacer"></div>'+values.map(v=>`<div class="date-option" data-value="${v}">${fmt?fmt(v):v}</div>`).join('')+'<div class="date-spacer"></div>';el.querySelectorAll('[data-value]').forEach(o=>o.onclick=()=>el.scrollTo({top:(Number(o.dataset.value)-values[0])*44,behavior:'smooth'}));const target=Math.max(0,(selected-values[0])*44);el.style.scrollSnapType='none';el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;el.style.scrollSnapType='y mandatory';updateDateWheel(id);});});updateDateWheel(id);el.onscroll=()=>updateDateWheel(id)}
+function updateDateWheel(id){const el=$(id),opts=[...el.querySelectorAll('[data-value]')];if(!opts.length)return;const i=Math.max(0,Math.min(opts.length-1,Math.round(el.scrollTop/44)));opts.forEach((o,n)=>o.classList.toggle('selected',i===n));const v=Number(opts[i].dataset.value);if(id==='dateDayWheel')dateWheelState.day=v;if(id==='dateMonthWheel')dateWheelState.month=v;if(id==='dateYearWheel')dateWheelState.year=v}
+function refreshDateWheel(){dateWheelState.day=Math.min(dateWheelState.day,daysInMonth(dateWheelState.year,dateWheelState.month));buildDateWheel('dateDayWheel',Array.from({length:daysInMonth(dateWheelState.year,dateWheelState.month)},(_,i)=>i+1),dateWheelState.day,v=>String(v).padStart(2,'0'));buildDateWheel('dateMonthWheel',Array.from({length:12},(_,i)=>i+1),dateWheelState.month,v=>monthNames[v-1]);const y=dateWheelState.year;buildDateWheel('dateYearWheel',Array.from({length:323},(_,i)=>1900+i),y,v=>String(v))}
+function openEventDatePicker(){const now=new Date(),raw=$('eventDate').value||dayKey(now),p=raw.split('-').map(Number);dateWheelState.year=(p.length===3&&p[0]>=1900&&p[0]<=2222)?p[0]:now.getFullYear();dateWheelState.month=(p.length===3&&p[1]>=1&&p[1]<=12)?p[1]:now.getMonth()+1;dateWheelState.day=(p.length===3&&p[2]>=1&&p[2]<=31)?p[2]:now.getDate();refreshDateWheel();const overlay=$('eventDateWheel');overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');requestAnimationFrame(()=>requestAnimationFrame(()=>{[['dateDayWheel',dateWheelState.day-1],['dateMonthWheel',dateWheelState.month-1],['dateYearWheel',dateWheelState.year-1900]].forEach(([id,index])=>{const el=$(id);if(el){el.style.scrollSnapType='none';el.scrollTop=index*44;requestAnimationFrame(()=>{el.scrollTop=index*44;el.style.scrollSnapType='y mandatory';updateDateWheel(id);});}});}));}
+function closeEventDatePicker(){$('eventDateWheel').classList.remove('open');$('eventDateWheel').setAttribute('aria-hidden','true')}
+$('cancelEventDate').onclick=closeEventDatePicker;
+$('confirmEventDate').onclick=()=>{dateWheelState.day=Math.min(dateWheelState.day,daysInMonth(dateWheelState.year,dateWheelState.month));const iso=dateWheelState.year+'-'+String(dateWheelState.month).padStart(2,'0')+'-'+String(dateWheelState.day).padStart(2,'0');$('eventDate').value=iso;$('eventDateDisplay').value=String(dateWheelState.day).padStart(2,'0')+'.'+String(dateWheelState.month).padStart(2,'0')+'.'+dateWheelState.year;closeEventDatePicker()};
+$('eventDateWheel').addEventListener('click',e=>{if(e.target===$('eventDateWheel'))closeEventDatePicker()});
+$('dateMonthWheel').addEventListener('touchend',()=>setTimeout(()=>{const max=daysInMonth(dateWheelState.year,dateWheelState.month);if(dateWheelState.day>max){dateWheelState.day=max;buildDateWheel('dateDayWheel',Array.from({length:max},(_,i)=>i+1),max,v=>String(v).padStart(2,'0'))}},100),{passive:true});
+let colorPickerTarget='folder',colorPickerValue='#399B68';
+function hexToHsl(hex){let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255,max=Math.max(r,g,b),min=Math.min(r,g,b),h=0,s=0,l=(max+min)/2,d=max-min;if(d){s=d/(1-Math.abs(2*l-1));switch(max){case r:h=((g-b)/d)%6;break;case g:h=(b-r)/d+2;break;default:h=(r-g)/d+4}h*=60;if(h<0)h+=360}return{h:Math.round(h),s:Math.round(s*100),l:Math.round(l*100)}}
+function hslHex(h,s,l){s/=100;l/=100;let c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2,r=0,g=0,b=0;if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}return '#'+[r,g,b].map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('').toUpperCase()}
+function updateCustomColorUI(){let h=+$('colorHue').value,s=+$('colorSat').value,l=+$('colorLight').value;colorPickerValue=hslHex(h,s,l);$('customColorPreview').style.background=colorPickerValue;$('hueValue').textContent=h+'°';$('satValue').textContent=s+'%';$('lightValue').textContent=l+'%'}
+function openCustomColorPicker(target,initial){openNoteColorPicker(target,initial)}
+['colorHue','colorSat','colorLight'].forEach(id=>$(id).addEventListener('input',updateCustomColorUI));
+$('cancelCustomColor').onclick=()=>{$('customColorModal').classList.remove('open');$('customColorModal').setAttribute('aria-hidden','true')};
+$('confirmCustomColor').onclick=()=>{if(colorPickerTarget==='folder'){selectedColor=colorPickerValue;renderPalette()}else setEventColor(colorPickerValue);$('customColorModal').classList.remove('open');$('customColorModal').setAttribute('aria-hidden','true')};
+$('saveCustomColor').onclick=()=>{
+ const list=colorPickerTarget==='folder'?db.folderColors:db.eventColors;
+ if(!list.includes(colorPickerValue))list.push(colorPickerValue);
+ save();
+ if(colorPickerTarget==='folder')renderPalette();else renderEventSavedColors();
+ toast('Цвет сохранён');
+};
+$('folderCustomColorBtn').onclick=()=>openCustomColorPicker('folder',selectedColor);
+$('eventCustomColorBtn').onclick=()=>openCustomColorPicker('event',selectedEventColor);
+
+function editCalendarEvent(id){
+ const ev=id?db.events.find(x=>x.id===id):null;editingCalendarEvent=id||null;
+ $('eventModalTitle').textContent=ev?'Изменить событие':'Новое событие';
+ $('eventTitle').value=ev?.title||'';
+ const nowForNewEvent=new Date();
+ const initialEventDate=ev?.date||dayKey(nowForNewEvent);
+ $('eventDate').value=initialEventDate;
+ const initialDateParts=initialEventDate.split('-').map(Number);
+ $('eventDateDisplay').value=initialDateParts.length===3
+  ?String(initialDateParts[2]).padStart(2,'0')+'.'+String(initialDateParts[1]).padStart(2,'0')+'.'+initialDateParts[0]
+  :'';
+ $('eventTime').value=ev?.time||currentClockValue();
+ $('eventDescription').value=ev?.description||'';
+ $('eventRepeat').value=ev?.repeat||'none';
+ $('eventReminder').value=String(ev?.reminder??0);
+ setEventColor(ev?.color??'#D69B45');renderEventSavedColors();
+ $('deleteEvent').style.display=ev?'block':'none';
+ openModal('eventModal');
+}
+
+window.openReminderEvent=function(id){
+ const ev=(db.events||[]).find(x=>String(x.id)===String(id));
+ if(!ev){console.warn('Reminder event not found',id);return false}
+ const p=(ev.date||'').split('-').map(Number);
+ if(p.length===3&&p.every(Number.isFinite)){
+  calendarSelected=new Date(p[0],p[1]-1,p[2]);
+  calendarCursor=new Date(p[0],p[1]-1,1);
+ }
+ setBottomTab('calendar');
+ renderCalendar();
+ setTimeout(()=>editCalendarEvent(ev.id),180);
+ return true;
+};
+
+let selectedCalendarNoteFolder='__root__';
+let calendarNoteFolderOptions=[];
+function renderCalendarNoteFolderList(){
+ $('calendarNoteFolderList').innerHTML=calendarNoteFolderOptions.map(o=>`
+ <button type="button" class="move-destination-option ${o.value===selectedCalendarNoteFolder?'selected':''}" data-calendar-note-folder="${esc(o.value)}" role="option" aria-selected="${o.value===selectedCalendarNoteFolder}">
+  <span class="move-folder-icon">${o.value==='__root__'?'⌂':'📁'}</span>
+  <span class="move-folder-name">${esc(o.value==='__root__'?'Главная':o.label)}${o.path?`<small class="move-folder-path">${esc(o.path)}</small>`:''}</span>
+  <span class="move-check"></span>
+ </button>`).join('');
+ $('calendarNoteFolderList').querySelectorAll('[data-calendar-note-folder]').forEach(b=>b.onclick=()=>{
+  selectedCalendarNoteFolder=b.dataset.calendarNoteFolder;renderCalendarNoteFolderList();
+ });
+}
+function openCalendarNoteFolderPicker(){
+ const options=[{value:'__root__',label:'Главная',path:''}];
+ function addChildren(parent){
+  db.folders.filter(f=>f.parentId===parent&&!f.deletedAt).sort((a,b)=>a.name.localeCompare(b.name,'ru')).forEach(f=>{
+   options.push({value:f.id,label:f.name,path:folderPath(f.id).map(x=>x.name).join(' › ')});
+   addChildren(f.id);
+  });
+ }
+ addChildren(null);
+ calendarNoteFolderOptions=options;
+ selectedCalendarNoteFolder='__root__';
+ renderCalendarNoteFolderList();
+ openModal('calendarNoteFolderModal');
+}
+$('addCalendarNote').onclick=openCalendarNoteFolderPicker;
+$('cancelCalendarNoteFolder').onclick=()=>closeModal('calendarNoteFolderModal');
+$('confirmCalendarNoteFolder').onclick=()=>{
+ const folderId=selectedCalendarNoteFolder==='__root__'?null:selectedCalendarNoteFolder;
+ closeModal('calendarNoteFolderModal');
+ editNote(null,folderId);
+};
+$('addCalendarEvent').onclick=()=>editCalendarEvent(null);
+$('cancelEvent').onclick=()=>closeModal('eventModal');
+$('saveEvent').onclick=()=>{
+ const title=$('eventTitle').value.trim(),date=$('eventDate').value;
+ if(!title){toast('Введи название события');$('eventTitle').focus();return}
+ if(!date){toast('Выбери дату события');return}
+ const data={title,date,time:$('eventTime').value,description:$('eventDescription').value.trim(),repeat:$('eventRepeat').value,reminder:Number($('eventReminder').value),color:selectedEventColor};
+ if(editingCalendarEvent){const ev=db.events.find(x=>x.id===editingCalendarEvent);if(ev)Object.assign(ev,data)}
+ else db.events.push({id:uid(),...data,createdAt:Date.now()});
+ save();scanCalendarReminders();const [yy,mm,dd]=date.split('-').map(Number);calendarSelected=new Date(yy,mm-1,dd);calendarCursor=new Date(yy,mm-1,1);
+ closeModal('eventModal');renderCalendar();toast('Событие сохранено');
+};
+$('deleteEvent').onclick=()=>{
+ if(!editingCalendarEvent||!confirm('Удалить это событие?'))return;
+ db.events=db.events.filter(x=>x.id!==editingCalendarEvent);save();closeModal('eventModal');renderCalendar();toast('Событие удалено');
+};
+$('calendarPrev').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
+$('calendarNext').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
+$('calendarNav').onclick=()=>{setBottomTab('calendar');renderCalendar();pushNavigation()};
+$('homeNav').onclick=()=>{setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation()};
+$('musicNav').onclick=()=>{setBottomTab('music');pushNavigation()};
+$('openTrashSettings').onclick=()=>{closeModal('settingsModal');renderTrash();openModal('trashModal')};
+
+function currentHomeOrder(){return db.homeOrder[currentFolder||'root']||[]}
+
+function homeItemSize(el){
+ const photo=el.dataset.photo?db.photos.find(x=>x.id===el.dataset.photo):null;
+ if(photo){const size=Number(photo.size||1);return size===2?{w:2,h:1}:size===3?{w:1,h:2}:size===4?{w:2,h:2}:{w:1,h:1};}
+ const folder=el.dataset.folder?db.folders.find(x=>x.id===el.dataset.folder):null;
+ return {w:folder&&Number(folder.tileWidth||1)===2?2:1,h:1};
+}
+function homeKey(){return currentFolder||'root'}
+function getHomeItems(){
+ return [...$('folderGrid').querySelectorAll('[data-layout-item]')].map(el=>({el,key:el.dataset.layoutItem,...homeItemSize(el)}));
+}
+function homeFits(occ,col,row,w,h,ignoreKey=null){
+ if(col<1||col+w-1>3||row<1)return false;
+ for(let y=row;y<row+h;y++)for(let x=col;x<col+w;x++){
+  const k=occ[y+':'+x];if(k&&k!==ignoreKey)return false;
+ }
+ return true;
+}
+function occupyHome(occ,col,row,w,h,key){
+ for(let y=row;y<row+h;y++)for(let x=col;x<col+w;x++)occ[y+':'+x]=key;
+}
+function homePositions(items){
+ const saved=db.homeSlots&&db.homeSlots[homeKey()]||{};
+ const occ={},pos={};
+ // Preserve all valid saved positions, including intentionally empty cells.
+ items.forEach(it=>{
+  const p=saved[it.key];
+  if(p&&homeFits(occ,Number(p.col),Number(p.row),it.w,it.h)){
+   pos[it.key]={col:Number(p.col),row:Number(p.row)};
+   occupyHome(occ,pos[it.key].col,pos[it.key].row,it.w,it.h,it.key);
+  }
+ });
+ // Place only genuinely new items into the first available footprint, scanning row by row.
+ items.forEach(it=>{
+  if(pos[it.key])return;
+  let row=1,col=1,guard=0;
+  while(!homeFits(occ,col,row,it.w,it.h)&&guard++<10000){
+   col++;if(col>3){col=1;row++;}
+  }
+  pos[it.key]={col,row};
+  occupyHome(occ,col,row,it.w,it.h,it.key);
+ });
+ return pos;
+}
+function nearestHomeCell(occ,w,h,fromCol=1,fromRow=1,maxRows=120){
+ // Search outward from the displaced object's previous cell, rather than
+ // sending every collision back to the top of the grid.
+ const candidates=[];
+ for(let row=1;row<=maxRows;row++){
+  for(let col=1;col<=4-w;col++){
+   if(!homeFits(occ,col,row,w,h))continue;
+   const distance=Math.abs(col-fromCol)+Math.abs(row-fromRow);
+   candidates.push({col,row,distance});
+  }
+ }
+ candidates.sort((a,b)=>a.distance-b.distance||a.row-b.row||a.col-b.col);
+ return candidates[0]?{col:candidates[0].col,row:candidates[0].row}:{col:1,row:maxRows+1};
+}
+function placeItem(key,col,row){
+ const items=getHomeItems();
+ const moving=items.find(it=>it.key===key);
+ if(!moving)return;
+ col=Math.max(1,Math.min(4-moving.w,Math.round(Number(col)||1)));
+ row=Math.max(1,Math.round(Number(row)||1));
+ const current=homePositions(items),occ={},next={};
+ const oldRects=new Map(items.filter(it=>it.key!==key).map(it=>[it.key,it.el.getBoundingClientRect()]));
+ // Reserve the requested destination first. Objects in that footprint are
+ // moved to the nearest available grid footprint; unrelated positions stay put.
+ next[key]={col,row};
+ occupyHome(occ,col,row,moving.w,moving.h,key);
+ items.filter(it=>it.key!==key).forEach(it=>{
+  const p=current[it.key];
+  if(p&&homeFits(occ,p.col,p.row,it.w,it.h)){
+   next[it.key]={col:p.col,row:p.row};
+   occupyHome(occ,p.col,p.row,it.w,it.h,it.key);
+  }else{
+   const dest=nearestHomeCell(occ,it.w,it.h,p?.col||1,p?.row||1);
+   next[it.key]=dest;
+   occupyHome(occ,dest.col,dest.row,it.w,it.h,it.key);
+  }
+ });
+ db.homeSlots=db.homeSlots||{};
+ db.homeSlots[homeKey()]=next;
+ db.homeOrder=db.homeOrder||{};
+ db.homeOrder[homeKey()]=items.map(it=>it.key);
+ save();
+ render();
+ // FLIP-style motion for items displaced by the drop.
+ const movedItems=getHomeItems();
+ movedItems.forEach(it=>{
+  if(it.key===key||!oldRects.has(it.key))return;
+  const before=oldRects.get(it.key),after=it.el.getBoundingClientRect();
+  const dx=before.left-after.left,dy=before.top-after.top;
+  if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+  it.el.style.transition='none';
+  it.el.style.transform=`translate(${dx}px,${dy}px)`;
+  it.el.getBoundingClientRect();
+  requestAnimationFrame(()=>{
+   it.el.style.transition='transform 240ms cubic-bezier(.2,.75,.25,1)';
+   it.el.style.transform='';
+   setTimeout(()=>{if(it.el.isConnected){it.el.style.transition='';it.el.style.transform=''}},270);
+  });
+ });
+}
+function applyHomePositions(){
+ const grid=$('folderGrid'),items=getHomeItems(),pos=homePositions(items);
+ grid.style.gridAutoFlow='row';
+ items.forEach(it=>{
+  const p=pos[it.key];it.el.style.gridColumn=`${p.col} / span ${it.w}`;
+  it.el.style.gridRow=`${p.row} / span ${it.h}`;
+ });
+}
+function persistHomeOrder(){
+ const items=getHomeItems(),pos=homePositions(items);
+ db.homeSlots=db.homeSlots||{};
+ db.homeSlots[homeKey()]=pos;
+ db.homeOrder=db.homeOrder||{};
+ db.homeOrder[homeKey()]=items.map(it=>it.key);
+ save();
+}
+function bindHomeDrag(){
+ const grid=$('folderGrid');
+ let active=null,timer=null,dragging=false,resizing=false,pointerId=null,offsetX=0,offsetY=0,ghost=null,preview=null,startX=0,startY=0,resizeStartWidth=1;
+ const stopTimer=()=>{if(timer){clearTimeout(timer);timer=null}};
+ const removeListeners=()=>{
+  document.removeEventListener('pointermove',onMove,true);
+  document.removeEventListener('pointerup',onUp,true);
+  document.removeEventListener('pointercancel',onCancel,true);
+ };
+ const clear=()=>{
+  stopTimer();removeListeners();
+  if(active){active.el.classList.remove('dragging','resizing');active.el.style.visibility=''}
+  if(ghost)ghost.remove();
+  if(preview)preview.remove();
+  document.body.classList.remove('home-layout-dragging');
+  ghost=null;preview=null;active=null;dragging=false;resizing=false;pointerId=null;
+ };
+ const createGhost=(el,r)=>{
+  ghost=el.cloneNode(true);
+  ghost.removeAttribute('data-layout-item');ghost.removeAttribute('data-folder');ghost.removeAttribute('data-photo');
+  ghost.querySelectorAll('button').forEach(b=>b.remove());
+  ghost.querySelectorAll('img').forEach(img=>{img.loading='eager';img.decoding='sync';});
+  if(el.dataset.photo){
+   const ph=db.photos.find(x=>x.id===el.dataset.photo);
+   const img=ghost.querySelector('img');
+   if(img&&ph){img.src=ph.data;img.style.cssText='display:block;width:100%;height:100%;object-fit:cover;pointer-events:none'}
+  }
+  ghost.style.cssText=`position:fixed;z-index:99999;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.9;transform:none;box-shadow:0 12px 30px rgba(0,0,0,.24);border-radius:18px;outline:2px solid rgba(201,71,71,.55);will-change:left,top`;
+  document.body.appendChild(ghost);
+  preview=document.createElement('div');preview.className='layout-drop-preview';
+  grid.appendChild(preview);
+ };
+ const targetAt=(x,y)=>{
+  const r=grid.getBoundingClientRect(),cs=getComputedStyle(grid);
+  const gap=parseFloat(cs.columnGap)||10,rowGap=parseFloat(cs.rowGap)||10;
+  const cols=3,cellW=(r.width-gap*(cols-1))/cols;
+  const cellH=parseFloat(cs.gridAutoRows)||105;
+  const pitchX=cellW+gap,pitchY=cellH+rowGap;
+  const sz=homeItemSize(active.el);
+  const centerX=x-offsetX+ghost.offsetWidth/2;
+  const centerY=y-offsetY+ghost.offsetHeight/2;
+  let col=Math.floor((centerX-r.left)/pitchX)+1;
+  let row=Math.floor((centerY-r.top)/pitchY)+1;
+  col=Math.max(1,Math.min(cols-sz.w+1,col));row=Math.max(1,row);
+  return {col,row,w:sz.w,h:sz.h};
+ };
+ const showTarget=target=>{
+  if(!preview||!target)return;
+  preview.style.gridColumn=`${target.col} / span ${target.w}`;
+  preview.style.gridRow=`${target.row} / span ${target.h}`;
+ };
+ const onMove=e=>{
+  if(!active||e.pointerId!==pointerId)return;
+  if(resizing){
+   e.preventDefault();
+   const dx=e.clientX-startX;
+   const nextWidth=resizeStartWidth===1?(dx>22?2:1):(dx< -22?1:2);
+   active.el.classList.toggle('wide',nextWidth===2);
+   active.el.style.setProperty('--folder-cols',String(nextWidth));
+   active.el.style.gridColumn=`span ${nextWidth}`;
+   active.previewWidth=nextWidth;return;
+  }
+  if(!dragging){
+   // Ignore tiny touch jitter while the long-press timer is running.
+   if(Math.hypot(e.clientX-startX,e.clientY-startY)>34){stopTimer();clear()}
+   return;
+  }
+  e.preventDefault();
+  ghost.style.left=(e.clientX-offsetX)+'px';ghost.style.top=(e.clientY-offsetY)+'px';
+  active.target=targetAt(e.clientX,e.clientY);showTarget(active.target);
+ };
+ const onUp=e=>{
+  if(!active||e.pointerId!==pointerId)return;
+  e.preventDefault();stopTimer();
+  const key=active.key,target=active.target,wasDragging=dragging,wasResizing=resizing,previewWidth=active.previewWidth;
+  const oldPos=homePositions(getHomeItems())[key];
+  if(wasResizing&&previewWidth){const folder=db.folders.find(x=>x.id===active.el.dataset.folder);if(folder){folder.tileWidth=previewWidth;save()}}
+  clear();
+  if(wasDragging&&target)placeItem(key,target.col,target.row);
+  else if(wasResizing&&previewWidth){if(oldPos)placeItem(key,oldPos.col,oldPos.row);else render()}
+ };
+ const onCancel=()=>clear();
+ grid.querySelectorAll('[data-layout-item]').forEach(el=>{
+  if(el.dataset.dragBound==='launcher-v3'||el.dataset.dragBound==='launcher-v4')return;
+  el.dataset.dragBound='launcher-v4';
+  el.addEventListener('contextmenu',e=>{if(layoutEditing){e.preventDefault();e.stopPropagation()}});
+  el.addEventListener('pointerdown',e=>{
+   if(!layoutEditing||e.target.closest('button'))return;
+   if(e.pointerType==='mouse'&&e.button!==0)return;
+   e.preventDefault();
+   const r=el.getBoundingClientRect(),isFolder=!!el.dataset.folder;
+   const folder=db.folders.find(x=>x.id===el.dataset.folder),currentWidth=folder&&Number(folder.tileWidth||1)===2?2:1;
+   const onResizeEdge=isFolder&&e.clientX>=r.right-26;
+   active={el,key:el.dataset.layoutItem,target:null};
+   pointerId=e.pointerId;offsetX=e.clientX-r.left;offsetY=e.clientY-r.top;startX=e.clientX;startY=e.clientY;
+   if(onResizeEdge){resizing=true;resizeStartWidth=currentWidth;el.classList.add('resizing')}
+   document.addEventListener('pointermove',onMove,true);
+   document.addEventListener('pointerup',onUp,true);
+   document.addEventListener('pointercancel',onCancel,true);
+   if(resizing)return;
+   timer=setTimeout(()=>{
+    timer=null;if(!active)return;
+    dragging=true;document.body.classList.add('home-layout-dragging');
+    el.classList.add('dragging');el.style.visibility='hidden';
+    createGhost(el,r);active.target=targetAt(startX,startY);showTarget(active.target);
+   },380);
+  },{passive:false});
+ });
+}
+let objectActionType=null,objectActionId=null;
+function openObjectActions(type,id){
+ if(layoutEditing)return;
+ objectActionType=type;objectActionId=id;
+ const isPhoto=type==='photo';
+ const item=isPhoto?db.photos.find(x=>x.id===id):db.notes.find(x=>x.id===id);
+ if(!item)return;
+ const linked=isPhoto?db.notes.find(n=>n.id===item.noteId):item;
+ const iconEl=$('objectActionIcon');
+ iconEl.style.background=isPhoto?'#e9eef7':'#edf1e9';
+ iconEl.style.color='#555';
+ if(isPhoto&&item.data){iconEl.innerHTML='';const thumb=document.createElement('img');thumb.src=item.data;thumb.alt='';iconEl.appendChild(thumb)}
+ else iconEl.textContent='📝';
+ $('objectActionName').textContent=isPhoto?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
+ $('objectActionCaption').textContent=isPhoto?'Действия с фотографией':'Действия с заметкой';
+ const actions=isPhoto?[
+  ['✏️','Редактировать заметку','Открыть связанную заметку','edit'],
+  ['🔀','Переместить','Изменить расположение','move'],
+  ['▧','Изменить размер','Выбрать размер фотографии','resize'],
+  ['🗑️','Удалить заметку и фотографию','Удалить связанный объект','delete']
+ ]:[
+  ['✏️','Редактировать заметку','Изменить содержимое','edit'],
+  ['🔀','Переместить','Выбрать папку','move'],
+  ['🎨','Изменить цвет','Выбрать цвет заметки','color'],
+  ['🗑️','Удалить','Переместить заметку в корзину','delete']
+ ];
+ $('objectActionList').innerHTML=actions.map(([icon,title,sub,action])=>`<button class="folder-action-option ${action==='delete'?'folder-action-delete':''}" data-object-action="${action}"><span class="folder-action-emoji">${icon}</span><span><b>${title}</b><small>${sub}</small></span><span class="folder-action-arrow">›</span></button>`).join('');
+ $('objectActionList').querySelectorAll('[data-object-action]').forEach(b=>b.onclick=()=>runObjectAction(b.dataset.objectAction));
+ openModal('objectActionsModal');
+}
+function runObjectAction(action){
+ const type=objectActionType,id=objectActionId;
+ const photo=type==='photo'?db.photos.find(p=>p.id===id):null;
+ const note=type==='note'?db.notes.find(n=>n.id===id):(photo?db.notes.find(n=>n.id===photo.noteId):null);
+ closeModal('objectActionsModal');
+ if(!note&&!photo)return;
+ if(action==='edit'){if(note)viewNote(note.id);return}
+ if(action==='move'){
+  if(type==='note'){openMoveDialog('note',id);return}
+  if(photo){activePhotoId=id;currentFolder=photo.parentId??null;layoutEditing=true;render();toast('Перемести фотографию пальцем по сетке и нажми «Готово»')}return;
+ }
+ if(action==='color'&&note){editNote(note.id);openNoteColorPicker('note',note.color||'#B7DDBB');return}
+ if(action==='resize'&&photo){openPhotoActions(id);return}
+ if(action==='delete'){
+  if(type==='note'){viewingNote=id;openModal('deleteNoteConfirmModal');return}
+  if(photo){activePhotoId=id;const removed=db.photos.find(x=>x.id===id);db.photos=db.photos.filter(x=>x.id!==id);if(removed?.noteId)db.notes=db.notes.filter(n=>n.id!==removed.noteId);db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+id)]));save();render();toast('Фотография и заметка удалены')}
+ }
+}
+function openPhotoActions(id){const ph=db.photos.find(x=>x.id===id);if(!ph)return;activePhotoId=id;$('photoActionsTitle').textContent=ph.name||'Фотография';$('photoActionsPreview').src=ph.data;document.querySelectorAll('[data-photo-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.photoSize)===Number(ph.size||1)));openModal('photoActionsModal')}
+function readAndCompressImage(file){return new Promise((resolve,reject)=>{if(!file||!file.type.startsWith('image/'))return reject(new Error('Выбери изображение'));const reader=new FileReader();reader.onerror=()=>reject(new Error('Не удалось прочитать фото'));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('Не удалось открыть фото'));img.onload=()=>{const max=900,scale=Math.min(1,max/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');if(!ctx)return reject(new Error('Не удалось подготовить фотографию'));ctx.drawImage(img,0,0,canvas.width,canvas.height);try{resolve(canvas.toDataURL('image/jpeg',.62))}catch(err){reject(new Error('Не удалось сжать фотографию'))}};img.src=reader.result};reader.readAsDataURL(file)})}
+$('addPhotoTop').onclick=()=>{photoReplaceTarget=null;$('homePhotoInput').value='';$('homePhotoInput').click()};
+$('homePhotoInput').onchange=async e=>{
+ const input=e.target,files=[...(input.files||[])];input.value='';
+ if(!files.length)return;
+ if(photoReplaceTarget){
+  const file=files[0],target=photoReplaceTarget;photoReplaceTarget=null;
+  const ph=db.photos.find(x=>x.id===target);if(!ph)return;
+  const oldData=ph.data,oldName=ph.name;
+  try{
+   const data=await readAndCompressImage(file);
+   ph.data=data;ph.name=file.name.replace(/\\.[^.]+$/,'');
+   const linked=db.notes.find(n=>n.id===ph.noteId);
+   if(linked){if(!linked.title||linked.title===oldName)linked.title=ph.name;linked.updatedAt=Date.now()}
+   save();render();openObjectActions('photo',ph.id);toast('Фотография заменена');
+  }catch(err){
+   ph.data=oldData;ph.name=oldName;
+   toast(err&&err.name==='QuotaExceededError'?'Недостаточно места для фотографии. Удали несколько старых фото или добавь изображение меньшего размера.':(err.message||'Не удалось заменить фотографию'));
+  }
+  return;
+ }
+ let added=0,failed=0;
+ for(const file of files){
+  let ph=null;
+  try{
+   const data=await readAndCompressImage(file);
+   ph={id:uid(),parentId:currentFolder??null,name:file.name.replace(/\\.[^.]+$/,''),data,size:1,createdAt:Date.now()};
+   db.photos.push(ph);ensurePhotoNotes();save();added++;
+  }catch(err){
+   failed++;
+   if(ph){db.photos=db.photos.filter(x=>x.id!==ph.id);db.notes=db.notes.filter(n=>n.photoId!==ph.id)}
+   if(err&&err.name==='QuotaExceededError'){
+    toast('Недостаточно места для хранения фотографий. Удали несколько старых фото или добавляй их по одной.');
+    break;
+   }
+   toast(err.message||'Не удалось добавить фотографию');
+  }
+ }
+ render();
+ if(added&&failed===0)toast(added===1?'Фотография добавлена':`Добавлено фотографий: ${added}`);
+ else if(added)toast(`Добавлено: ${added}. Не удалось добавить: ${failed}`);
+};
+document.querySelectorAll('[data-photo-size]').forEach(b=>b.onclick=()=>{const ph=db.photos.find(x=>x.id===activePhotoId);if(!ph)return;ph.size=Number(b.dataset.photoSize);try{save();render();openPhotoActions(ph.id)}catch(e){toast('Не удалось сохранить размер')}});
+$('movePhotoBtn').onclick=()=>{
+ if(!activePhotoId)return;
+ const ph=db.photos.find(x=>x.id===activePhotoId);if(!ph)return;
+ currentFolder=ph.parentId??null;
+ closeModal('photoActionsModal');
+ layoutEditing=true;render();
+ toast('Перемести фотографию пальцем по сетке и нажми «Готово»');
+};
+$('replacePhotoBtn').onclick=()=>{photoReplaceTarget=activePhotoId;$('homePhotoInput').value='';$('homePhotoInput').click()};
+$('removePhotoBtn').onclick=()=>{if(!activePhotoId)return;const removedPhoto=db.photos.find(x=>x.id===activePhotoId);db.photos=db.photos.filter(x=>x.id!==activePhotoId);if(removedPhoto?.noteId)db.notes=db.notes.filter(n=>n.id!==removedPhoto.noteId);db.homeOrder=Object.fromEntries(Object.entries(db.homeOrder).map(([k,v])=>[k,(v||[]).filter(x=>x!=='photo:'+activePhotoId)]));save();closeModal('photoActionsModal');render();toast('Фотография убрана с главной')};
+function startLayoutEditing(){
+ if(layoutEditing)return;
+ layoutBeforeSnapshot={
+  homeSlots:JSON.parse(JSON.stringify(db.homeSlots||{})),
+  homeOrder:JSON.parse(JSON.stringify(db.homeOrder||{})),
+  folderWidths:db.folders.map(f=>[f.id,f.tileWidth||1]),
+  photoSizes:db.photos.map(p=>[p.id,p.size||1])
+ };
+ layoutEditing=true;render();toast('Перетаскивай объекты и нажми «Готово»');
+}
+function finishLayoutEditing(){
+ if(!layoutEditing)return;
+ layoutEditing=false;layoutBeforeSnapshot=null;persistHomeOrder();render();toast('Расположение сохранено');
+}
+function requestCancelLayoutEditing(){if(layoutEditing)openModal('layoutCancelConfirmModal')}
+function cancelLayoutEditing(){
+ if(!layoutBeforeSnapshot){layoutEditing=false;render();return}
+ db.homeSlots=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeSlots));
+ db.homeOrder=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeOrder));
+ layoutBeforeSnapshot.folderWidths.forEach(([id,width])=>{const f=db.folders.find(x=>x.id===id);if(f)f.tileWidth=width});
+ layoutBeforeSnapshot.photoSizes.forEach(([id,size])=>{const p=db.photos.find(x=>x.id===id);if(p)p.size=size});
+ layoutEditing=false;layoutBeforeSnapshot=null;save();closeModal('layoutCancelConfirmModal');render();toast('Исходное расположение восстановлено');
+}
+$('layoutModeButton').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();
+$('layoutEditToggle').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();
+$('layoutDoneButton').onclick=finishLayoutEditing;
+$('layoutCancelButton').onclick=requestCancelLayoutEditing;
+$('layoutCancelContinue').onclick=()=>closeModal('layoutCancelConfirmModal');
+$('layoutCancelConfirm').onclick=cancelLayoutEditing;
+$('closePhotoLightbox').onclick=()=>$('photoLightbox').classList.remove('show');$('photoLightbox').onclick=e=>{if(e.target===$('photoLightbox'))$('photoLightbox').classList.remove('show')};
+$('addFolderTop').onclick=()=>editFolder();$('addNoteTop').onclick=()=>editNote();let searchScope='current';
+$('searchInput').oninput=render;
+function updateScopePicker(){
+ $('scopeLabel').textContent=searchScope==='all'?'Во всех папках':'В этой области';
+ $('scopeMenu').querySelectorAll('[data-scope]').forEach(b=>b.classList.toggle('active',b.dataset.scope===searchScope));
+}
+$('scopeTrigger').onclick=e=>{
+ e.stopPropagation();
+ const menu=$('scopeMenu'),opening=menu.classList.contains('hidden');
+ menu.classList.toggle('hidden');
+ $('scopeTrigger').setAttribute('aria-expanded',String(opening));
+};
+$('scopeMenu').querySelectorAll('[data-scope]').forEach(b=>b.onclick=e=>{
+ e.stopPropagation();searchScope=b.dataset.scope;updateScopePicker();
+ $('scopeMenu').classList.add('hidden');$('scopeTrigger').setAttribute('aria-expanded','false');render();
+});
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#scopePicker')){$('scopeMenu').classList.add('hidden');$('scopeTrigger').setAttribute('aria-expanded','false')}
+});
+$('searchToggle').onclick=()=>{const bar=$('searchBar');bar.classList.toggle('hidden');if(!bar.classList.contains('hidden'))$('searchInput').focus();else{$('searchInput').value='';searchScope='current';updateScopePicker();render()}};
+$('settingsBtn').onclick=()=>{ $('backupStatus').textContent='В копию войдут все папки, заметки, фотографии и вложения.'; $('languageSelect').value=localStorage.getItem('shkafchik_language')||'ru'; openModal('settingsModal'); applyLanguage() };
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
+
+function makeBackup(){
+ try{
+  // Keep every current database field, including calendar events and future additions.
+  const snapshot=JSON.parse(JSON.stringify(db));
+  const payload={
+   app:'Шкафчик',
+   backupFormat:2,
+   createdAt:new Date().toISOString(),
+   appVersion:'0.2.20',
+   data:snapshot
+  };
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const filename='shkafchik-backup-'+stamp+'.json';
+  const json=JSON.stringify(payload);
+  if(window.AndroidAPI && typeof window.AndroidAPI.saveBackup==='function'){
+   $('backupStatus').textContent='Выбери папку и имя файла для сохранения копии.';
+   window.AndroidAPI.saveBackup(filename,json);
+  }else{
+   const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');
+   a.href=url;a.download=filename;
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),3000);
+   $('backupStatus').textContent='Копия подготовлена для скачивания.';
+  }
+  
+ }catch(err){
+  console.error(err);
+  $('backupStatus').textContent='Не удалось создать резервную копию. Проверь свободное место.';
+  toast('Ошибка создания копии');
+ }
+}
+window.nativeBackupSaveResult=function(success,message){
+ const status=$('backupStatus');
+ if(status)status.textContent=message;
+ if(success)toast('Резервная копия сохранена');
+ else if(message && message.indexOf('отменено')<0)toast('Не удалось сохранить копию');
+};
+function normalizeBackup(obj){
+ if(!obj || typeof obj!=='object')return null;
+ // Current envelope, older envelope, or raw database JSON are accepted.
+ let source=obj.data && typeof obj.data==='object' ? obj.data : obj;
+ const folders=Array.isArray(source.folders)?source.folders:null;
+ const notes=Array.isArray(source.notes)?source.notes:null;
+ if(!folders || !notes)return null;
+ const normalized={...source,folders,notes,
+  trash:Array.isArray(source.trash)?source.trash:[],
+  events:Array.isArray(source.events)?source.events:[],
+  photos:Array.isArray(source.photos)?source.photos:[],
+  homeOrder:source.homeOrder&&typeof source.homeOrder==='object'?source.homeOrder:{}
+ };
+ return normalized;
+}
+$('exportBackupBtn').onclick=makeBackup;
+$('importBackupBtn').onclick=()=>{
+ $('backupFileInput').value='';
+ $('backupFileInput').click();
+};
+$('backupFileInput').onchange=async e=>{
+ const file=e.target.files && e.target.files[0];
+ if(!file)return;
+ try{
+  if(file.size>100*1024*1024){
+   $('backupStatus').textContent='Файл слишком большой (более 100 МБ).';
+   toast('Слишком большой файл');return;
+  }
+  const parsed=JSON.parse(await file.text());
+  const restored=normalizeBackup(parsed);
+  if(!restored){
+   $('backupStatus').textContent='Не удалось распознать формат. Текущие данные не изменены.';
+   toast('Неподходящий файл резервной копии');return;
+  }
+  const counts=`${restored.folders.length} папок, ${restored.notes.length} заметок и ${restored.events.length} событий календаря`;
+  if(!confirm(`Восстановить копию: ${counts}? Текущие данные будут заменены. Сначала рекомендуется сохранить отдельную копию.`))return;
+  // Do not mutate in-memory or stored data until parsing and validation have succeeded.
+  const serialized=JSON.stringify(restored);
+  localStorage.setItem('shkafchik_db',serialized);
+  db=restored;ensurePhotoNotes();
+  currentFolder=null;editingFolder=null;editingNote=null;viewingNote=null;allMode=false;trashMode=false;
+  save();
+  render();
+  $('backupStatus').textContent='Данные успешно восстановлены. Проверь папки, заметки и календарь.';
+  toast('Резервная копия восстановлена');
+  closeModal('settingsModal');
+ }catch(err){
+  console.error(err);
+  $('backupStatus').textContent='Не удалось прочитать или сохранить файл. Текущие данные не должны быть изменены.';
+  toast('Ошибка чтения резервной копии');
+ }
+};
+function cleanupTrash(){let cutoff=Date.now()-30*86400000;let old=db.trash.filter(t=>t.deletedAt<cutoff);old.forEach(t=>{if(t.type==='note')db.notes=db.notes.filter(n=>n.id!==t.id);else db.folders=db.folders.filter(f=>f.id!==t.id)});db.trash=db.trash.filter(t=>t.deletedAt>=cutoff);if(old.length)save()}
+(async()=>{
+ try{await initializePhotoStorage();}
+ catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
+ cleanupTrash();startReminderScanner();
+ render();history.replaceState({shkafchik:navSnapshot()},'','#app');
+})();
+</script>
+</body></html>
+<style>
+/* 0.2.37 — scroll the complete note content, not just its text */
+#viewModal .modal{display:flex;flex-direction:column;overflow:hidden}
+#viewModal .back,#viewModal #viewTitle,#viewModal #viewDates,#viewModal .actions{flex:0 0 auto}
+#viewModal #viewScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#viewModal #viewBody{display:block;flex:none;min-height:0;overflow:visible;overscroll-behavior:auto}
+#viewModal #viewAttachments{display:grid;gap:6px;margin-top:14px}
+#viewModal #viewBottomSpace{height:112px;min-height:112px;flex:0 0 112px}
+#viewModal #viewBody img{max-width:100%;height:auto;object-fit:contain}
+</style>

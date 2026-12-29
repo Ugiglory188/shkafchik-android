@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android { namespace 'com.shkafchik.app'; compileSdk 35
+ defaultConfig { applicationId 'com.shkafchik.app'; minSdk 26; targetSdk 35; versionCode 61; versionName '0.2.61' }
+ signingConfigs {
+  release {
+   def ks = System.getenv('KEYSTORE_PATH')
+   if (ks != null) {
+    storeFile file(ks)
+    storePassword System.getenv('KEYSTORE_PASSWORD')
+    keyAlias System.getenv('KEY_ALIAS')
+    keyPassword System.getenv('KEY_PASSWORD')
+   }
+  }
+ }
+ buildTypes {
+  debug {
+   if (System.getenv('KEYSTORE_PATH') != null) signingConfig signingConfigs.release
+  }
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
