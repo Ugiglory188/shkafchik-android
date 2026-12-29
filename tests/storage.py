@@ -18,6 +18,15 @@ with sync_playwright() as pw:
     js = page.evaluate
     page.wait_for_function("storageReady")
     assert js("""() => {
+      const style = selector => getComputedStyle(document.querySelector(selector));
+      return document.querySelector('link[href="app.css"]').sheet !== null &&
+        style('body').marginTop === '0px' &&
+        style('#viewModal .modal').flexDirection === 'column' &&
+        style('#viewScroll').overflowY === 'auto' &&
+        style('#viewBody').overflowY === 'visible';
+    }""")
+    print("PASS stylesheet and note scrolling layout")
+    assert js("""() => {
       const occurs = (date, repeat, target) =>
         eventOccursOn({date, repeat}, new Date(target+'T00:00:00'));
       return daysInMonth(2024,2)===29 && daysInMonth(2100,2)===28 &&
