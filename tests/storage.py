@@ -264,6 +264,84 @@ with sync_playwright() as pw:
     assert typing.locator('[data-tray=ink] [aria-label="#138842"]').count() == 1
     assert not errors, errors
     typing.close()
+    doc=browser.new_page(viewport={"width":360,"height":640},has_touch=True,is_mobile=True)
+    doc.set_default_timeout(10000)
+    doc.on('pageerror',lambda e: errors.append(str(e)))
+    serve_app(doc,page_file)
+    doc.goto("http://localhost/index.html")
+    ready="storageReady && location.hash==='#app'"
+    doc.wait_for_function(ready)
+    ev,click,wait=doc.evaluate,doc.click,doc.wait_for_function
+    ev("""()=>{editNote();const el=$('noteEditor');el.textContent='ДоПосле';el.focus();
+        getSelection().collapse(el.firstChild,2);rememberEditorSelection()}""")
+    click('[data-panel=add]')
+    assert ev("$('paperPanels').scrollWidth<=$('paperPanels').clientWidth")
+    click('#imageBtn',no_wait_after=True)
+    ev("""async()=>{
+      const cv=document.createElement('canvas');
+      const blob=await new Promise(r=>cv.toBlob(r));
+      await importDocuments([new File([blob],'first.png',{type:'image/png'}),
+        new File([blob],'other.png',{type:'image/png'})],true);
+      await importDocuments([new File(['original text'],'book.txt',{type:'text/plain'})],false)
+    }""")
+    wait("!editorDirty && $('noteEditor').querySelectorAll('figure img').length===2 && $('noteEditor').querySelector('img').naturalWidth>0")
+    assert ev("textHost.firstChild.textContent==='До' && textHost.lastChild.textContent==='После'")
+    click('#noteEditor figure img')
+    click('[data-pic=center]')
+    click('[data-pic=caption]')
+    doc.fill('#objectFields input','Подпись')
+    click('#objectForm [type=submit]')
+    click('[data-pic=down]')
+    assert ev("textHost.querySelectorAll('figure')[1].querySelector('figcaption').textContent==='Подпись'")
+    click('[data-pic=zoom]')
+    click('[data-zoom=in]')
+    assert ev("large.style.transform.includes('1.5')")
+    click('[data-zoom=close]')
+    click('[data-pic=remove]')
+    assert ev("textHost.querySelectorAll('figure').length===1")
+    ev("textHistory.step(true)")
+    assert ev("textHost.querySelectorAll('figure').length===2")
+    ev("caret(textHost,true)")
+    click('[data-panel=add]')
+    click('#newTable')
+    doc.locator('#objectFields input').nth(1).fill('6')
+    click('#objectForm [type=submit]')
+    click('[data-table="row+"]')
+    click('[data-table="col+"]')
+    assert ev("activeCell.closest('table').rows.length===4 && activeCell.parentNode.cells.length===7")
+    ev("operateTable('width',183);operateTable('color','#448822')")
+    ev("caret(activeCell);document.execCommand('insertText',false,'Ячейка');getSelection().selectAllChildren(activeCell);rememberEditorSelection()")
+    click('[data-cmd=bold]')
+    assert ev("!!textHost.querySelector('td b')")
+    ev("operateTable('col+');textHistory.step(true);textHistory.step(false);textHistory.step(true)")
+    assert ev("textHost.querySelector('.tableBox').scrollWidth>textHost.clientWidth")
+    ev("localStorage.paperTheme='dark';paperTheme()")
+    assert ev("$('noteModal').classList.contains('dark')")
+    assert ev("finishNote(false)")
+    doc.reload()
+    wait(ready)
+    ev("viewNote(db.notes[0].id)")
+    assert ev("""textHost.querySelector('td b').textContent==='Ячейка' &&
+        textHost.querySelector('col').style.width==='183px' && textHost.querySelector('td').style.backgroundColor &&
+        textHost.querySelectorAll('figure').length===2 && textHost.querySelector('figcaption').textContent==='Подпись'""")
+    assert ev("!localStorage.shkafchik_db.includes('blob:') && !localStorage.shkafchik_db.includes('base64,')")
+    assert ev("finishNote(false)")
+    archive=ev("""async()=>{window.AndroidAPI={saveBackup:(_,s)=>window.snapshot=s};
+      await makeBackup();return JSON.parse(window.snapshot)}""")
+    files=archive['data']['notes'][0]['attachments']
+    assert len(files)==3 and all('assetKey' not in x for x in files)
+    assert files[2]['data'].endswith('b3JpZ2luYWwgdGV4dA==')
+    with doc.expect_navigation():
+        ev("""backup=>{window.confirm=()=>true;window.alert=()=>{};
+            $('backupFileInput').onchange({target:{files:[new File([JSON.stringify(backup)],'copy.json')]}})}""",archive)
+    wait(ready)
+    assert ev("""async()=>{const files=db.notes[0].attachments;
+      return await (await documentBytes(files[2])).text()==='original text' &&
+        await asDataURL(await documentBytes(files[0]))==='"""+files[0]['data']+"""'}""")
+    assert not errors, errors
+    doc.close()
+    print("PASS original photos, movement, caption, zoom, table, formatting, undo and backup")
+
     print("PASS selection, clipboard, color, history, lists and reopening")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
     assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
@@ -493,10 +571,11 @@ with sync_playwright() as pw:
     assert js("persistNote(false)")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("""() => {
+    assert js("""async () => {
       const note=db.notes.find(n=>n.attachments?.length);
+      const bytes=new Uint8Array(await (await documentBytes(note.attachments[0])).arrayBuffer());
       return note.bodyHtml.includes('width: 47%') && note.bodyHtml.includes(db.photos[0].data)
-        && atob(note.attachments[0].data.split(',')[1]).endsWith('*')
+        && bytes.length===6*1024*1024 && bytes[bytes.length-1]===42 && !bytes.subarray(0,-1).some(Boolean)
         && note.attachments[0].size===6*1024*1024;
     }""")
     print("Metadata characters after adding 6 MiB:",js("localStorage.shkafchik_db.length"))
@@ -513,20 +592,23 @@ with sync_playwright() as pw:
       if(!await save())return false;
       const after=persisted();
       return before.inlineMediaParts[1]===after.inlineMediaParts[1]
-        && before.attachments[0].fileMediaKey===after.attachments[0].fileMediaKey;
+        && before.attachments[0].assetKey && before.attachments[0].assetKey===after.attachments[0].assetKey;
     }""")
     # Failed metadata write must leave the previous document readable.
     assert js("""async()=>{
       const original=Storage.prototype.setItem;
       Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
       try{
-        db.notes.find(n=>n.attachments?.length).attachments[0].data='data:text/plain;base64,QQ==';
+        db.notes.find(n=>n.attachments?.length).attachments[0].assetKey=await putDocumentAsset(new Blob(['A']));
         return !await save();
       }finally{Storage.prototype.setItem=original}
     }""")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("db.notes.find(n=>n.attachments?.length).attachments[0].data.length>8000000")
+    assert js("""async()=>{
+      const bytes=await documentBytes(db.notes.find(n=>n.attachments?.length).attachments[0]);
+      return bytes.size===6*1024*1024 && (await bytes.slice(-1).text())==='*';
+    }""")
     # A photo collection over the WebView localStorage limit.
     large = dict(old, photos=[dict(id=f"photo{i}",data=image) for i in range(12)])
     js("""async()=>{const c=document.createElement('canvas');c.width=c.height=480;

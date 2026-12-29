@@ -602,3 +602,39 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 #noteModal #paperPanels .swatches button:last-child{position:sticky;right:0;background:var(--paper)}
 #noteModal #paperPanels button[aria-pressed=true]{background:var(--hover)}
 #noteModal #paperPanels .swatches button[aria-pressed=true]{background:none}
+
+#noteModal #paperPanels [data-tray=add]{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+#noteModal #paperPanels [data-tray=add] button{font-size:12px;gap:3px;flex-direction:column;height:52px}
+#noteEditor figure{margin:14px 0;width:100%}
+#noteEditor figure img{display:inline-block;vertical-align:middle;cursor:zoom-in}
+#noteEditor figcaption{font:14px/1.4 system-ui;color:var(--sub);padding:4px}
+#noteEditor .tableBox{max-width:100%;overflow:auto;margin:14px 0;overscroll-behavior-x:contain}
+#noteModal #noteEditor .tableBox table{table-layout:fixed;max-width:none;border-collapse:collapse;white-space:pre-wrap;font-size:16px;color:inherit}
+#noteEditor td{border:1px solid var(--sub);padding:7px;height:40px;vertical-align:top;overflow-wrap:anywhere}
+#noteEditor td.activeCell{outline:2px solid #548acf;outline-offset:-2px}
+#noteEditor blockquote{margin:15px 0;padding:3px 14px;border-left:3px solid var(--sub);font-style:italic}
+#noteEditor pre{padding:12px;white-space:pre-wrap;font:15px/1.5 monospace;background:var(--hover);border-radius:8px}
+#noteEditor a{color:#568fcf;text-decoration:underline}
+#objectStrip>div{display:flex;align-items:center;overflow-x:auto;gap:2px}
+#noteModal #objectStrip button,#noteModal #objectForm button{min-height:38px;min-width:34px;padding:0 7px;flex:none;font-size:13px;white-space:nowrap}
+#noteModal #cellColor{flex:none;width:36px;padding:2px;border:none;background:none}
+#objectDialog,#original{position:absolute;inset:0;display:grid;place-items:center;background:#0006;z-index:7;overflow:auto;padding:12px}
+#objectForm{width:min(100%,340px);border-radius:18px;background:var(--paper);padding:18px}
+#objectForm>div:last-child{display:flex;justify-content:space-between;margin-top:12px}
+#objectFields label{display:block;font-size:13px;color:var(--sub);margin-top:12px}
+#objectFields input{display:block;border:none;background:var(--hover);color:var(--text);padding:10px;border-radius:9px;width:100%;font-size:16px}
+#noteModal #original{background:#080808;touch-action:none;overflow:hidden;padding:0;z-index:9}
+#original img{position:absolute;width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}
+#original>div{position:absolute;bottom:16px;border-radius:15px;background:#171717db;display:flex}
+#noteModal #original button{color:white;padding:12px;font-size:15px;min-width:42px}
+#noteModal .docFile{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--hair);padding:8px 0;font-size:14px}
+.docFile>span{flex:1;overflow-wrap:anywhere;min-width:0}.docFile small{display:block;color:var(--sub)}
+#noteModal .docFile button{padding:5px;min-height:38px;font-size:13px}
+#noteModal.reading .docFile button[data-file=remove]{display:none}
+#noteModal.reading #noteEditor img{pointer-events:auto}
+#noteModal #paperDock{max-height:57%;overflow:auto}
+
+#noteModal #pictureOps button{padding:0 4px;min-width:31px}
+#noteModal #noteEditor td[style*="background-color"]{color:inherit}
+#noteModal #imageSizeControls input{min-width:0;flex:1}
+#noteModal #objectStrip{mask-image:linear-gradient(to right,#000 97%,transparent)}

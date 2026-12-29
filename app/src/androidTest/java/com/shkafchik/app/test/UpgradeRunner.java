@@ -209,6 +209,31 @@ public final class UpgradeRunner extends Instrumentation {
                         window.galleryComplete=copy.photos.every(p=>p.data===localStorage.testImage&&!p.mediaKey);
                         """);
                     await("window.galleryComplete===true");
+                    execute("""
+                        window.importingDocuments=true;
+                        editNote();
+                        const photo = await (await fetch(localStorage.testImage)).blob();
+                        await importDocuments([new File([photo],'first.png',{type:'image/png'}),
+                            new File([photo],'second.png',{type:'image/png'}),
+                            new File(['android-check'],'sample.txt',{type:'text/plain'})],false);
+                        if(await finishNote(false))location.reload();
+                        """);
+                    await("!window.importingDocuments && location.hash==='#app' && storageReady && db.notes.some(n=>n.attachments?.some(a=>a.name==='sample.txt'))");
+                    execute("""
+                        const note=db.notes.find(n=>n.attachments?.some(a=>a.name==='sample.txt'));
+                        viewNote(note.id);
+                        window.docText=(await (await documentBytes(note.attachments[2])).text())==='android-check';
+                        window.docPhoto=(await asDataURL(await documentBytes(note.attachments[0])))===localStorage.testImage;
+                        window.bridgeStart=AndroidAPI.startFile('check.txt','text/plain');
+                        window.bridgeWrite=AndroidAPI.fileChunk('YWJj');
+                        AndroidAPI.finishFile('cancel');
+                        """);
+                    await("window.docText===true");
+                    await("window.docPhoto===true");
+                    await("window.bridgeStart===true");
+                    await("window.bridgeWrite===true");
+                    await("textHost.querySelectorAll('figure img').length===2");
+                    await("textHost.querySelector('img').naturalWidth>0");
                 } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);

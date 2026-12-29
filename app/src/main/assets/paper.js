@@ -33,7 +33,7 @@ const paperBlocks=(()=>{
    normalize(root);
   },
   serialize(root){
-   const copy=root.cloneNode(true);
+   const copy=cleanContent(root);
    copy.querySelectorAll('.selected-image').forEach(img=>img.classList.remove('selected-image'));
    normalize(copy);
    return copy.innerHTML;
@@ -94,7 +94,7 @@ function setReading(on){
  if(modal.classList.contains('reading')===on)return;
  paperMenu(false);paperTray();
  if(on){document.activeElement?.blur();getSelection()?.removeAllRanges()}
- modal.classList.toggle('reading',on);
+ modal.classList.toggle('reading',on);hideContentTools();
  $('readingTitle').textContent=on?$('noteTitle').value:'';
  $('noteTitle').readOnly=on;
  $('noteEditor').contentEditable=String(!on);
@@ -105,6 +105,7 @@ function setReading(on){
  window.AndroidAPI?.readingMode?.(on);
 }
 function dismissPaperControls(){
+ if(dismissContent())return true;
  if(!$('paperMenu').hidden)paperMenu(false);
  else if(!$('paperPanels').hidden)paperTray();
  else if($('noteModal').classList.contains('reading'))setReading(false);
@@ -112,7 +113,7 @@ function dismissPaperControls(){
  return true;
 }
 function openPaper(n){
- resetTextTools();
+ resetTextTools();refreshContent();
  setReading(false);paperTheme();paperMenu(false);paperTray();
  paperStatus(n?'Сохранено ✓':'Новая заметка');
  paperStats(n);keepNoteEditorAboveKeyboard();
@@ -136,11 +137,6 @@ for(const b of $('paperRow').querySelectorAll('[data-panel]')){
 $('paperPanels').addEventListener('click',e=>{
  if(e.target.closest('#imageBtn,#attachBtn,#addDivider'))paperTray();
 });
-$('addDivider').onclick=()=>{
- restoreEditorSelection();
- document.execCommand('insertHorizontalRule',false,null);
- rememberEditorSelection();scheduleAutoSave();
-};
 document.addEventListener('selectionchange',()=>{
  if(!$('noteModal').classList.contains('show'))return;
  for(const b of $('paperRow').querySelectorAll('[data-cmd]')){
