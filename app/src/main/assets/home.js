@@ -120,7 +120,7 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutModeButton').classList.toggle('active',layoutEditing);
  $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
  if(layoutEditing)addFolderResizeGrips();
- $('fab').textContent='＋ Создать';$('fab').onclick=()=>showCreateChoices();
+ $('fab').onclick=()=>$('createChoiceModal').classList.contains('show')?closeModal('createChoiceModal'):showCreateChoices();
 }
 // Keep one set of gesture handlers, independent of the number of notes.
 function bindNoteList(list){

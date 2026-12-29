@@ -1,8 +1,17 @@
 let restoringNavigation=false;
 function navSnapshot(){return {folder:currentFolder,all:allMode,music:$('musicScreen').classList.contains('visible'),modal:[...document.querySelectorAll('.modal-wrap.show')].map(x=>x.id)}}
 function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:navSnapshot()},'','#app')}
-function openModal(id){$(id).classList.add('show');pushNavigation()}
-function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app')}
+function openModal(id){
+ workspaceMotion.stop();
+ $(id).classList.add('show');
+ if(id==='noteModal')workspaceMotion.paper(false);
+ pushNavigation();
+}
+function closeModal(id){
+ if(id==='noteModal'&&$(id).classList.contains('show'))workspaceMotion.paper(true);
+ $(id).classList.remove('show');
+ if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app');
+}
 window.addEventListener('popstate',async e=>{
  if(handleLayoutBack()){
   history.replaceState({shkafchik:navSnapshot()},'','#app');
@@ -10,12 +19,16 @@ window.addEventListener('popstate',async e=>{
  }
  const previousFolder=currentFolder;
  const st=e.state?.shkafchik;
- if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
+ const closingPaper=$('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal');
+ if(closingPaper){
   if(dismissPaperControls()||!await flushEditor()){
    pushNavigation();
    return;
   }
  }
+ const next=st?st.folder:db.folders.find(f=>f.id===currentFolder)?.parentId??null;
+ const transition=!closingPaper&&previousFolder!==next?workspaceMotion.folder(next):null;
+ if(closingPaper)workspaceMotion.paper(true);
  restoringNavigation=true;
  if(st){
   currentFolder=st.folder && db.folders.some(f=>f.id===st.folder&&!f.deletedAt)?st.folder:null;
@@ -29,6 +42,7 @@ window.addEventListener('popstate',async e=>{
   allMode=false;setBottomTab('home');render();
  }
  if(previousFolder!==currentFolder)window.scrollTo(0,st?.folderScroll||0);
+ transition?.();
  restoringNavigation=false;
 });
 // All dimmed modal overlays close when tapping outside their dialog.
@@ -38,7 +52,15 @@ document.querySelectorAll('.modal-wrap').forEach(overlay=>{
  });
 });
 
+const strip=document.querySelector('.tab-strip');
+function alignTab(){
+ const tab=strip.querySelector('.active');
+ strip.style.setProperty('--tab-offset',tab.offsetLeft+'px');
+ strip.style.setProperty('--tab-width',tab.offsetWidth+'px');
+}
+new ResizeObserver(alignTab).observe(strip);
 function setBottomTab(tab){
+ if($('createChoiceModal').classList.contains('show'))closeModal('createChoiceModal');
  document.body.classList.toggle('home-active',tab==='home');
  const music=tab==='music',calendar=tab==='calendar';
  $('musicScreen').classList.toggle('visible',music);
@@ -47,20 +69,34 @@ function setBottomTab(tab){
  $('homeNav').classList.toggle('active',tab==='home');
  $('musicNav').classList.toggle('active',music);
  $('calendarNav').classList.toggle('active',calendar);
+ alignTab();
+ for(const button of strip.children){
+  if(button.classList.contains('active'))button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
 }
 
-$('homeNav').onclick=()=>{setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation()};
+$('homeNav').onclick=()=>{
+ if(currentFolder&&document.body.classList.contains('home-active'))return openHomeFolder(null);
+ setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation();
+};
 $('musicNav').onclick=()=>{setBottomTab('music');pushNavigation()};
 
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>requestClose(b.dataset.close));
+const parentOffsets=new Map();
 function openHomeFolder(id){
  if(id===currentFolder&&!allMode)return;
+ const back=folderPath(currentFolder).some(f=>f.parentId===id);
+ const offset=back?parentOffsets.get(id)||0:0;
+ if(!back)parentOffsets.set(currentFolder,scrollY);
+ const transition=workspaceMotion.folder(id);
  // Save the parent offset before the shorter child grid can clamp it.
  history.replaceState({shkafchik:{...navSnapshot(),folderScroll:window.scrollY}},'','#app');
  currentFolder=id;allMode=false;
  pushNavigation();
  render();
- window.scrollTo(0,0);
+ window.scrollTo(0,offset);
+ transition?.();
 }
 function renderBreadcrumb(){
  const path=folderPath(currentFolder);
