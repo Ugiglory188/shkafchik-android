@@ -54,6 +54,7 @@ with sync_playwright() as pw:
             offset=js('scrollY')
             assert js("$('folderGrid').getBoundingClientRect().bottom<$('fab').getBoundingClientRect().top")
             page.click('[data-folder="18"]')
+            page.wait_for_function("currentFolder==='18' && !document.querySelector('.motion-frame')")
             assert js('scrollY===0')
             if os.getenv('SHOTS'):
                 page.screenshot(path=f'/tmp/folder-{width}-{theme}.png')
@@ -86,7 +87,7 @@ with sync_playwright() as pw:
             js('history.back()')
             page.wait_for_function("currentFolder==='18'")
             js('history.back()')
-            page.wait_for_function('currentFolder===null')
+            page.wait_for_function("currentFolder===null && !document.querySelector('.motion-frame')")
             assert abs(js('scrollY')-offset)<2,(offset,js('scrollY'))
             print('PASS',width,theme)
     page.click('#fab')

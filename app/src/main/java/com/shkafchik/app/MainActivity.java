@@ -181,6 +181,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> setReadingMode(enabled));
         }
 
+        @JavascriptInterface public boolean animationsEnabled() {
+            return android.animation.ValueAnimator.areAnimatorsEnabled();
+        }
+
         @JavascriptInterface public boolean isNightMode() {
             int mode = getResources().getConfiguration().uiMode;
             return (mode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)

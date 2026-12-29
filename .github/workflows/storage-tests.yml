@@ -34,3 +34,5 @@ jobs:
         run: python tests/layout.py
       - name: Check cards and navigation at four viewport sizes in both themes
         run: python tests/cards.py
+      - name: Check navigation and shared card transitions
+        run: python tests/motion.py
