@@ -41,11 +41,9 @@ header{display:flex;align-items:center;justify-content:space-between;padding:24p
 .photo-tile.size-3{aspect-ratio:1/2;grid-column:span 1;grid-row:span 2}
 .photo-tile.size-4{aspect-ratio:1/1;grid-column:span 2;grid-row:span 2}
 
-.folder-grid.editing .folder,.folder-grid.editing .photo-tile{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
-.folder-grid .dragging{opacity:.18;outline:none!important}
 .folder-grid.editing,.folder-grid.editing *{-webkit-user-select:none!important;user-select:none!important;-webkit-tap-highlight-color:transparent;}
-body.home-layout-dragging{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+
 .photo-preview{width:100%;max-height:230px;object-fit:contain;border-radius:14px;background:#f0f0ed}
 .photo-size-options{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}
 .photo-size-option{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 4px;font-size:11px;color:var(--ink)}
@@ -417,10 +415,7 @@ button, a, [role="button"], .move-destination-option, .calendar-event, .time-whe
 body.layout-mode-active .home-section-head{padding:9px 11px;border:1px solid rgba(205,65,65,.35);border-radius:14px;background:rgba(205,65,65,.055)}
 body.layout-mode-active #foldersHeading:after{content:'ИЗМЕНЕНИЕ';display:inline-flex;vertical-align:middle;margin-left:9px;padding:4px 7px;border-radius:6px;background:#c94747;color:#fff;font-size:9px;font-weight:750;letter-spacing:.04em}
 body.layout-mode-active .folder-grid{padding:7px;border:1.5px dashed rgba(201,71,71,.55);border-radius:19px;background:rgba(201,71,71,.025)}
-.folder-grid .layout-drop-preview{min-width:0;min-height:0;border:2px dashed rgba(45,145,112,.8);border-radius:16px;background:rgba(45,145,112,.13);pointer-events:none;z-index:0;transition:grid-column 100ms ease,grid-row 100ms ease}
-.folder-grid .dragging{opacity:.28!important;filter:saturate(.75)}
 
-/* 0.2.55 — nearest-cell collision placement and smooth displacement motion */
 .layout-mode-header-btn{width:42px;min-width:42px;height:42px;padding:0;display:grid;place-items:center;border:1px solid #e7e5df;background:#f7f6f2;color:#333;border-radius:13px;font-size:20px;font-weight:700;white-space:nowrap;transition:background .2s,border-color .2s,color .2s,transform .2s}
 .layout-mode-header-btn:active{transform:scale(.96)}
 .layout-mode-header-btn.active{background:#c94747;border-color:#c94747;color:#fff}
@@ -431,16 +426,27 @@ body.layout-mode-active .layout-mode-header-btn{box-shadow:0 3px 12px rgba(201,7
 .layout-heading-done{background:#242424;color:#fff}
 body:not(.layout-mode-active) .layout-heading-actions{display:none}
 @media(max-width:390px){.layout-heading-actions{gap:5px}.layout-heading-cancel,.layout-heading-done{padding:8px 9px;font-size:11px}}
-.folder-grid [data-layout-item]{transition:transform .22s ease,box-shadow .22s ease,outline-color .22s ease,opacity .22s ease}
-body.layout-mode-active .folder-grid [data-layout-item]{outline:1px solid rgba(201,71,71,.32);outline-offset:2px;animation:layoutEnter .24s ease both}
-body.layout-mode-active .folder-grid [data-layout-item]{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-body.layout-mode-active .folder-grid [data-layout-item].dragging{cursor:grabbing;z-index:3}
-body.layout-mode-active .folder-grid .layout-drop-preview{box-shadow:0 0 0 3px rgba(45,145,112,.08);z-index:1}
-body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.985)}
-.folder-grid [data-layout-item].dragging{transform:scale(1.035);box-shadow:0 12px 28px rgba(0,0,0,.13)}
-.folder-grid .layout-drop-preview{animation:targetPulse 1.15s ease-in-out infinite alternate}
-@keyframes layoutEnter{from{opacity:.72;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
-@keyframes targetPulse{from{background:rgba(45,145,112,.08);border-color:rgba(45,145,112,.48)}to{background:rgba(45,145,112,.18);border-color:rgba(45,145,112,.9)}}
+/* The tile stays in its track while its transform follows the touch. */
+.folder-grid [data-layout-item]{min-height:0;aspect-ratio:auto;align-self:stretch;justify-self:stretch}
+body.layout-mode-active{overflow-x:clip;overflow-anchor:none}
+body.layout-mode-active .bottom,body.layout-mode-active #fab{visibility:hidden}
+body.layout-mode-active .home-section-head:not(.notes-section-head){
+ position:sticky;top:env(safe-area-inset-top);z-index:4;background:var(--bg)
+}
+.folder-grid.editing [data-layout-item]{
+ touch-action:pan-y;cursor:grab;outline:1px solid rgba(201,71,71,.32);outline-offset:2px;
+ -webkit-touch-callout:none;transform:none;transition:none
+}
+.folder-grid.editing [data-layout-item].dragging{
+ cursor:grabbing;z-index:6!important;will-change:transform;outline:none;
+ box-shadow:0 10px 24px rgba(0,0,0,.18)
+}
+.folder-resize-grip{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:ew-resize;touch-action:none}
+.folder-resize-grip::after{content:"";position:absolute;inset:6px;border:solid var(--muted);border-width:0 2px 2px 0;border-radius:0 0 6px}
+.folder-grid .layout-drop-preview{
+ min-width:0;min-height:0;border:2px solid #26976a;border-radius:16px;
+ background:rgba(38,151,106,.12);pointer-events:none;z-index:7
+}
 @media(max-width:390px){.layout-mode-header-btn{padding:8px 8px;font-size:10px}}
 
 /* 0.2.37 — scroll the complete note content, not just its text */

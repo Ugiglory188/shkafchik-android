@@ -30,3 +30,5 @@ jobs:
         run: python tests/upgrade.py
       - name: Save, restore and simulate storage failures
         run: python tests/storage.py
+      - name: Check touch placement, scrolling, cancellation and saved positions
+        run: python tests/layout.py

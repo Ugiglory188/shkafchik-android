@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     probe.on("dialog", lambda dialog: dialog.accept())
     probe.evaluate("$('deleteEvent').click()")
     probe.wait_for_function("schedule.length===0")
-    probe.evaluate("""() => {
+    probe.evaluate("""async () => {
       $('homeNav').click();
       editFolder();
       $('folderName').value='Архив';
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
       const key='folder:'+db.folders[0].id;
       startLayoutEditing();
       placeItem(key,3,2);
-      finishLayoutEditing();
+      await finishLayoutEditing();
       startLayoutEditing();
       placeItem(key,1,1);
       cancelLayoutEditing();

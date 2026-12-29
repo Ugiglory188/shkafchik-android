@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
         handlingBack = true;
         // WebView can skip script-created history entries. Give the editor a
         // chance to finish writing before navigating or leaving the activity.
-        web.evaluateJavascript("typeof handleEditorBack==='function' && handleEditorBack()", handled -> {
+        web.evaluateJavascript("(typeof handleLayoutBack==='function' && handleLayoutBack()) || (typeof handleEditorBack==='function' && handleEditorBack())", handled -> {
             handlingBack = false;
             if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
             if (web.canGoBack()) web.goBack();

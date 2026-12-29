@@ -4,6 +4,10 @@ function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:n
 function openModal(id){$(id).classList.add('show');pushNavigation()}
 function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app')}
 window.addEventListener('popstate',async e=>{
+ if(handleLayoutBack()){
+  history.replaceState({shkafchik:navSnapshot()},'','#app');
+  return;
+ }
  const st=e.state?.shkafchik;
  if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
   if(dismissPaperControls()||!await flushEditor()){
