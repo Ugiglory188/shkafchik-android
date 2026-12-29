@@ -91,6 +91,18 @@ with sync_playwright() as pw:
     transition("document.querySelector('[data-photo]').click()",'#noteModal',240,True)
     transition('finishNote(false)','#noteModal',200,True)
     print('PASS folder, note and photo geometry and timing')
+    assert js("""()=>{
+      openHomeFolder('f');openHomeFolder(null);
+      const tile=document.querySelector('[data-folder="f"]');
+      const click=new MouseEvent('click',{bubbles:true,cancelable:true,detail:2});
+      return !tile.dispatchEvent(click)&&currentFolder===null;
+    }""")
+    settled()
+    page.click('[data-folder="f"]')
+    assert js("currentFolder==='f'")
+    js('openHomeFolder(null)')
+    settled()
+    print('PASS duplicate tap blocked, next tap accepted after return')
     js("openHomeFolder('f');openHomeFolder(null);viewNote('n');handleEditorBack()")
     settled()
     assert js("currentFolder===null && !$('noteModal').classList.contains('show')")
