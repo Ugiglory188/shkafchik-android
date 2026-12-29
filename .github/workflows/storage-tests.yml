@@ -1,0 +1,32 @@
+name: Storage upgrade tests
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/src/main/assets/**'
+      - 'tests/**'
+      - '.github/workflows/storage-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test tools
+        run: |
+          python -m pip install playwright==1.55.0
+          echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Upgrade from 0.2.61
+        run: python tests/upgrade.py
+      - name: Save, restore and simulate storage failures
+        run: python tests/storage.py
