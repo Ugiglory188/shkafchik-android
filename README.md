@@ -16,7 +16,7 @@
 
 ## Для работы над проектом
 
-[GitHub Actions](.github/workflows/build-apk.yml) распаковывает shkafchik-android-starter.zip и собирает подписанный отладочный APK. В архиве находятся актуальные исходники. Отдельные файлы в корне могут отличаться.
+[GitHub Actions](.github/workflows/build-apk.yml) собирает подписанный отладочный APK из [модуля app](app/). Интерфейс находится в [index.html](app/src/main/assets/index.html), версия — в [app/build.gradle](app/build.gradle).
 
 - [Правила работы](AGENTS.md)
 - [Устройство и состояние приложения](PROJECT.md)
