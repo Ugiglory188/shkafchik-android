@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from playwright.sync_api import sync_playwright
+from web_assets import serve_app
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET = "app/src/main/assets/index.html"
@@ -32,8 +33,7 @@ def open_app(context, html, errors):
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8")
-               if r.request.url == URL else r.abort())
+    serve_app(page, ROOT / ASSET, html)
     page.goto(URL)
     page.wait_for_function("location.hash === '#app'")
     return page

@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 from playwright.sync_api import sync_playwright
+from web_assets import serve_app
 
 
 def benchmark(browser, asset):
@@ -12,7 +13,7 @@ def benchmark(browser, asset):
     page.set_default_timeout(60000)
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.route("**/*", lambda r: r.fulfill(path=asset) if r.request.url.endswith("index.html") else r.abort())
+    serve_app(page, asset)
     page.goto("http://localhost/index.html")
     js = page.evaluate
     page.wait_for_function("storageReady && location.hash==='#app'")
