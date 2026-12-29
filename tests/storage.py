@@ -571,10 +571,11 @@ with sync_playwright() as pw:
     assert js("persistNote(false)")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("""() => {
+    assert js("""async () => {
       const note=db.notes.find(n=>n.attachments?.length);
+      const bytes=new Uint8Array(await (await documentBytes(note.attachments[0])).arrayBuffer());
       return note.bodyHtml.includes('width: 47%') && note.bodyHtml.includes(db.photos[0].data)
-        && atob(note.attachments[0].data.split(',')[1]).endsWith('*')
+        && bytes.length===6*1024*1024 && bytes[bytes.length-1]===42 && !bytes.subarray(0,-1).some(Boolean)
         && note.attachments[0].size===6*1024*1024;
     }""")
     print("Metadata characters after adding 6 MiB:",js("localStorage.shkafchik_db.length"))
@@ -591,20 +592,23 @@ with sync_playwright() as pw:
       if(!await save())return false;
       const after=persisted();
       return before.inlineMediaParts[1]===after.inlineMediaParts[1]
-        && before.attachments[0].fileMediaKey===after.attachments[0].fileMediaKey;
+        && before.attachments[0].assetKey && before.attachments[0].assetKey===after.attachments[0].assetKey;
     }""")
     # Failed metadata write must leave the previous document readable.
     assert js("""async()=>{
       const original=Storage.prototype.setItem;
       Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
       try{
-        db.notes.find(n=>n.attachments?.length).attachments[0].data='data:text/plain;base64,QQ==';
+        db.notes.find(n=>n.attachments?.length).attachments[0].assetKey=await putDocumentAsset(new Blob(['A']));
         return !await save();
       }finally{Storage.prototype.setItem=original}
     }""")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("db.notes.find(n=>n.attachments?.length).attachments[0].data.length>8000000")
+    assert js("""async()=>{
+      const bytes=await documentBytes(db.notes.find(n=>n.attachments?.length).attachments[0]);
+      return bytes.size===6*1024*1024 && (await bytes.slice(-1).text())==='*';
+    }""")
     # A photo collection over the WebView localStorage limit.
     large = dict(old, photos=[dict(id=f"photo{i}",data=image) for i in range(12)])
     js("""async()=>{const c=document.createElement('canvas');c.width=c.height=480;
