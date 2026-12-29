@@ -83,7 +83,57 @@ with sync_playwright() as pw:
     assert js("db.photos[0].data") == image and js("db.language") == "en"
     assert js("db.notes[0].id===db.photos[0].noteId")
     assert js("db.notes[1].body==='Привет' && db.folders[0].name==='Тест' && db.events[0].id==='event'")
+    # A note with only an image, followed by an attachment above the localStorage quota.
     page.set_default_timeout(60000)
+    js("""() => {
+      editNote();
+      $('noteEditor').innerHTML='<img src="'+db.photos[0].data+'" style="width: 47%;">';
+    }""")
+    assert js("persistNote(false)")
+    js("""() => {
+      const bytes=new Uint8Array(6*1024*1024);
+      bytes[bytes.length-1]=42;
+      const file=new File([bytes],'sample.bin',{type:'application/octet-stream'});
+      $('fileInput').onchange({target:{files:[file]}});
+    }""")
+    page.wait_for_function("editorAttachments.length === 1")
+    assert js("persistNote(false)")
+    page.reload()
+    page.wait_for_function("storageReady")
+    assert js("""() => {
+      const note=db.notes.find(n=>n.attachments?.length);
+      return note.bodyHtml.includes('width: 47%') && note.bodyHtml.includes(db.photos[0].data)
+        && atob(note.attachments[0].data.split(',')[1]).endsWith('*')
+        && note.attachments[0].size===6*1024*1024;
+    }""")
+    print("Metadata characters after adding 6 MiB:",js("localStorage.shkafchik_db.length"))
+    assert js("localStorage.shkafchik_db.length<50000 && !localStorage.shkafchik_db.includes('base64,')")
+    assert js("""async()=>{
+      window.AndroidAPI={saveBackup:(_,json)=>window.output=json};
+      await makeBackup();
+      const snapshot=JSON.parse(window.output);
+      const note=snapshot.data.notes.find(n=>n.attachments?.length);
+      if(!note.bodyHtml.includes('data:image/')||!note.attachments[0].data.startsWith('data:'))return false;
+      const persisted=()=>JSON.parse(localStorage.shkafchik_db).notes.find(n=>n.attachments?.length);
+      const before=persisted();
+      db.notes.find(n=>n.attachments?.length).title='Новое название';
+      if(!await save())return false;
+      const after=persisted();
+      return before.inlineMediaParts[1]===after.inlineMediaParts[1]
+        && before.attachments[0].fileMediaKey===after.attachments[0].fileMediaKey;
+    }""")
+    # Failed metadata write must leave the previous document readable.
+    assert js("""async()=>{
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+      try{
+        db.notes.find(n=>n.attachments?.length).attachments[0].data='data:text/plain;base64,QQ==';
+        return !await save();
+      }finally{Storage.prototype.setItem=original}
+    }""")
+    page.reload()
+    page.wait_for_function("storageReady")
+    assert js("db.notes.find(n=>n.attachments?.length).attachments[0].data.length>8000000")
     # A photo collection over the WebView localStorage limit.
     large = dict(old, photos=[dict(id=f"photo{i}",data=image) for i in range(12)])
     js("""async()=>{const c=document.createElement('canvas');c.width=c.height=480;

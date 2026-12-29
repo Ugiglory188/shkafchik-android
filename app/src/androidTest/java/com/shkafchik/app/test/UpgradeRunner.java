@@ -62,6 +62,9 @@ public final class UpgradeRunner extends Instrumentation {
     private void verify() throws Exception {
         await("db.folders.some(f=>f.id==='sub' && f.parentId==='root1')");
         await("db.notes.some(n=>n.id==='n' && n.folderId==='sub' && n.body==='Запись')");
+        await("db.notes[0].bodyHtml==='До<img src=\\\"'+localStorage.testImage+'\\\" style=\\\"width: 50%;\\\">После'");
+        await("db.notes[0].attachments[0].data==='data:text/plain;base64,QUJD'");
+        await("!localStorage.shkafchik_db.includes('base64,')");
         await("db.photos.length===1 && db.photos[0].data===localStorage.testImage");
         await("db.notes.some(n=>n.hiddenPhotoNote && n.id===db.photos[0].noteId && n.body==='Подпись')");
         await("db.events.some(e=>e.id==='event1' && e.date==='2099-03-01')");
@@ -101,7 +104,9 @@ public final class UpgradeRunner extends Instrumentation {
                     localStorage.testImage=image;
                     localStorage.shkafchik_language='en';
                     db.folders.push({id:'root1',name:'Дом',parentId:null},{id:'sub',name:'Планы',parentId:'root1'});
-                    db.notes.push({id:'n',title:'Тест',body:'Запись',folderId:'sub',attachments:[]});
+                    db.notes.push({id:'n',title:'Тест',body:'Запись',folderId:'sub',
+                        bodyHtml:'До<img src="'+image+'" style="width: 50%;">После',
+                        attachments:[{name:'test.txt',data:'data:text/plain;base64,QUJD'}]});
                     db.events.push({id:'event1',title:'Тест',date:'2099-03-01',time:'12:00',repeat:'yearly'});
                     db.photos.push({id:'pic',name:'Фото',data:image,parentId:null,size:1});
                     ensurePhotoNotes();
@@ -122,6 +127,8 @@ public final class UpgradeRunner extends Instrumentation {
                         throw new AssertionError("Wrong restore fixture");
                     execute("""
                         db.notes.find(n=>n.id==='n').body='Изменено';
+                        db.notes[0].bodyHtml='Другая запись';
+                        db.notes[0].attachments=[];
                         db.photos[0].data=document.createElement('canvas').toDataURL('image/jpeg');
                         window.changed=await save();
                         """);
@@ -142,6 +149,7 @@ public final class UpgradeRunner extends Instrumentation {
                         };
                         db.photos[0].data=document.createElement('canvas').toDataURL('image/jpeg');
                         db.notes[0].body='Не завершено';
+                        db.notes[0].attachments[0].data='data:text/plain;base64,REVG';
                         save();
                         """);
                     await("window.staged===true");
