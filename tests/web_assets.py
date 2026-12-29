@@ -9,7 +9,8 @@ def serve_app(page, asset, html=None):
             return route.fulfill(body=html, content_type="text/html; charset=utf-8")
         for script in ("calendar-dates.js", "calendar.js", "reminders.js",
                        "photos.js", "folders.js", "home.js", "navigation.js",
-                       "settings.js", "search.js", "editor.js", "formatting.js"):
+                       "settings.js", "search.js", "editor.js", "formatting.js",
+                       "trash.js", "backup.js"):
             if route.request.url == "http://localhost/" + script:
                 return route.fulfill(path=asset.with_name(script))
         if route.request.url == "http://localhost/app.css":

@@ -445,7 +445,20 @@ with sync_playwright() as pw:
     }""")
     assert [p["data"] for p in exported["data"]["photos"]]==[p["data"] for p in gallery["photos"]]
     restore(exported,success=True)
+    assert js("""() => {
+      const entry=db.trash.find(t=>t.type==='photo' && t.id==='tile17');
+      const photo=db.photos.find(p=>p.id==='tile17');
+      const linked=db.notes.find(n=>n.id===photo.noteId);
+      return entry?.deletedAt>0 && photo.deletedAt===entry.deletedAt &&
+        linked.photoId===photo.id && linked.deletedAt===entry.deletedAt;
+    }""")
     assert js("restoreTrash('photo','tile17')")
+    assert js("""() => {
+      const photo=db.photos.find(p=>p.id==='tile17');
+      return !photo.deletedAt && !db.notes.find(n=>n.id===photo.noteId).deletedAt &&
+        !db.trash.some(t=>t.type==='photo' && t.id===photo.id);
+    }""")
+    print("PASS backup preserves trashed photo and linked note until restore")
     assert js("readPhoto(db.photos[17])")==other
     # Offscreen replacement must be durable without rewriting adjacent images.
     assert js("""async()=>{
