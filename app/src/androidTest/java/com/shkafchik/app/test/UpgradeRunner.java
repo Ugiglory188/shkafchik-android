@@ -168,6 +168,20 @@ public final class UpgradeRunner extends Instrumentation {
                         verify();
                     }
                 } else if ("interrupt".equals(phase)) {
+                    // Save a manuscript via the actual debounce before the external force-stop.
+                    execute("""
+                        editNote();
+                        $('noteTitle').value='Книга';
+                        textHost.innerHTML=('<p>'+'слово '.repeat(19)+'маяк</p>').repeat(5000);
+                        textHost.dispatchEvent(new Event('input'));
+                        """);
+                    await("editingNote && !editorDirty && db.notes.some(n=>n.title==='Книга' && n.body.endsWith('маяк'))");
+                    execute("""
+                        $('paperScroll').scrollTop=$('paperScroll').scrollHeight;
+                        documentGuide.remember();
+                        window.manuscriptClosed=await finishNote(false);
+                        """);
+                    await("window.manuscriptClosed===true");
                     execute("""
                         const read=idbRequest;
                         idbRequest=async (...args)=>{
@@ -185,6 +199,11 @@ public final class UpgradeRunner extends Instrumentation {
                     SystemClock.sleep(120000);
                     throw new AssertionError("Expected external force-stop");
                 } else if ("restart".equals(phase)) {
+                    execute("viewNote(db.notes.find(n=>n.title==='Книга').id)");
+                    await("textHost.children.length===5000 && $('paperScroll').scrollTop>10000");
+                    await("plainTextFromEditor().split(/\\s+/).length===100000");
+                    execute("window.bookRecovered=await finishNote(false)");
+                    await("window.bookRecovered===true");
                     checkOldRepeats();
                     execute("editNote('n');$('noteTitle').value='Последняя правка';" +
                             "$('noteTitle').dispatchEvent(new Event('input'));");
