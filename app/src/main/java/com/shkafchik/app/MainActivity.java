@@ -139,7 +139,31 @@ public class MainActivity extends Activity {
             "(function(){try{if(typeof db!=='undefined'&&window.AndroidAPI)AndroidAPI.syncReminders(JSON.stringify(db.events||[]));}catch(e){}})();", null);
     }
 
+    private int previousPaperFlags = -1;
+
+    private void setReadingMode(boolean reading) {
+        android.view.View decor = getWindow().getDecorView();
+        if (reading && previousPaperFlags == -1) {
+            previousPaperFlags = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(previousPaperFlags
+                | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        } else if (!reading && previousPaperFlags != -1) {
+            decor.setSystemUiVisibility(previousPaperFlags);
+            previousPaperFlags = -1;
+        }
+    }
+
     public class Bridge {
+        @JavascriptInterface public boolean systemDark() {
+            return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+        @JavascriptInterface public void readingMode(boolean enabled) {
+            runOnUiThread(() -> setReadingMode(enabled));
+        }
+
         @JavascriptInterface public String getAppVersion() {
             try {
                 android.content.pm.PackageInfo info =
@@ -254,6 +278,11 @@ public class MainActivity extends Activity {
             web.post(() -> web.evaluateJavascript(
                 "window.notificationPermissionResult&&window.notificationPermissionResult(" + granted + ");", null));
         }
+    }
+
+    @Override protected void onPause() {
+        if (web != null) web.evaluateJavascript("window.savePaperOnPause?.()", null);
+        super.onPause();
     }
 
     @Override protected void onResume() {

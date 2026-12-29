@@ -41,7 +41,7 @@ def benchmark(browser, asset):
     page.locator('[data-note="n999"]').scroll_into_view_if_needed()
     page.locator('[data-note="n999"]').click()
     assert js("viewingNote==='n999'")
-    js("closeModal('viewModal');window.scrollTo(0,0);setBottomTab('calendar')")
+    js("closeModal('noteModal');window.scrollTo(0,0);setBottomTab('calendar')")
     calendar = measure("renderCalendar()")
     js("""async()=>{
       db.notes=[];db.events=[];setBottomTab('home');

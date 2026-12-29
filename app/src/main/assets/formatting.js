@@ -94,15 +94,16 @@ function nudgeCaretIntoView(){
  const el=node?(node.nodeType===Node.ELEMENT_NODE?node:node.parentElement):null;
  const line=el?.closest?.('p,li,div,h1,h2,h3,blockquote')||el;
  const lineRect=line&&editor.contains(line)?line.getBoundingClientRect():null;
- const er=editor.getBoundingClientRect(),vv=window.visualViewport;
+ const scroller=$('paperScroll');
+ const er=scroller.getBoundingClientRect(),vv=window.visualViewport;
  const visibleBottom=Math.min(er.bottom,vv?vv.offsetTop+vv.height:window.innerHeight)-24;
  const visibleTop=Math.max(er.top,vv?vv.offsetTop:0)+14;
- if(!caret||(!caret.height&&!caret.width))caret=lineRect;
- if(!caret)return;
+ if(!caret||(!caret.height&&!caret.width))caret=line===editor?null:lineRect;
+ if(!caret||(!caret.height&&!caret.width))return;
  if(caret.bottom>visibleBottom){
-  editor.scrollTop+=caret.bottom-visibleBottom+20;
+  scroller.scrollTop+=caret.bottom-visibleBottom+20;
  }else if(caret.top<visibleTop){
-  editor.scrollTop-=visibleTop-caret.top+14;
+  scroller.scrollTop-=visibleTop-caret.top+14;
  }
 }
 function scheduleCaretFollow(){
@@ -175,7 +176,7 @@ function currentEditorBlock(){
 function applyBlockFormat(tag){
  restoreEditorSelection();
  const block=currentEditorBlock();
- if(!block){scheduleAutoSave();return}
+ if(!block){document.execCommand('formatBlock',false,tag);rememberEditorSelection();scheduleAutoSave();return}
  // Keep list item semantics intact so numbering never restarts at every row.
  if(block.tagName==='LI'){
    if(tag==='h2'){block.style.fontSize='1.35em';block.style.fontWeight='700'}
@@ -194,7 +195,7 @@ function applyBlockFormat(tag){
  }
  rememberEditorSelection();scheduleAutoSave();
 }
-$('blockFormat').onchange=e=>applyBlockFormat(e.target.value);
+
 function makeChecklistRow(){
  const row=document.createElement('div');row.className='check-row';
  const box=document.createElement('input');box.type='checkbox';box.setAttribute('contenteditable','false');

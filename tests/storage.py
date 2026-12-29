@@ -21,9 +21,9 @@ with sync_playwright() as pw:
       const style = selector => getComputedStyle(document.querySelector(selector));
       return document.querySelector('link[href="app.css"]').sheet !== null &&
         style('body').marginTop === '0px' &&
-        style('#viewModal .modal').flexDirection === 'column' &&
-        style('#viewScroll').overflowY === 'auto' &&
-        style('#viewBody').overflowY === 'visible';
+        style('#noteModal .modal').flexDirection === 'column' &&
+        style('#paperScroll').overflowY === 'auto' &&
+        style('#noteEditor').overflowY === 'visible';
     }""")
     print("PASS stylesheet and note scrolling layout")
     assert js("""() => {
@@ -126,6 +126,43 @@ with sync_playwright() as pw:
     probe.go_back()
     probe.wait_for_function("!$('noteModal').classList.contains('show')")
     print("PASS formatting, language, search and back navigation after reload")
+    # A single sheet for editing and reading, including an untitled chapter.
+    probe.set_viewport_size({"width": 360, "height": 410})
+    probe.evaluate("""() => {
+      editNote();
+      const host=$('noteEditor');
+      host.innerHTML='<h2>Часть</h2><p>Начало</p><ol start="7"><li>Запись</li></ol>';
+      host.focus();
+      getSelection().selectAllChildren(host.querySelector('p'));
+      rememberEditorSelection();
+      document.querySelector('[data-panel=marker]').click();
+      document.querySelector('[data-tray=marker] button').click();
+    }""")
+    probe.wait_for_function("editingNote && !editorDirty")
+    paper_id = probe.evaluate("editingNote")
+    assert probe.evaluate("""() => {
+      const note=db.notes.find(n=>n.id===editingNote);
+      const row=$('paperRow');
+      return !note.title && note.bodyHtml.includes('data-block="heading"') &&
+        note.bodyHtml.includes('background-color') && note.bodyHtml.includes('data-block="list"') &&
+        row.scrollWidth<=row.clientWidth && row.getBoundingClientRect().bottom<=innerHeight;
+    }""")
+    probe.click('#readPaper')
+    probe.wait_for_function("!$('noteEditor').isContentEditable")
+    assert probe.evaluate("!$('paperDock').offsetHeight && $('noteTitle').readOnly")
+    probe.click('#exitReading')
+    probe.evaluate("""() => {
+      $('noteEditor').append(' Конец');
+      $('noteEditor').dispatchEvent(new Event('input'));
+      savePaperOnPause();
+    }""")
+    probe.wait_for_function("!editorDirty")
+    probe.reload()
+    probe.wait_for_function("storageReady && location.hash==='#app'")
+    probe.evaluate("id=>viewNote(id)", paper_id)
+    assert probe.evaluate("""!$('noteTitle').value && $('noteEditor').isContentEditable &&
+      $('noteEditor').querySelector('ol').start===7 && $('noteEditor').innerText.includes('Конец')""")
+    print("PASS untitled blocks, marker, compact toolbar, reading and pause")
     probe.close()
     print("PASS calendar, schedule sync and reminder navigation")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
@@ -436,8 +473,8 @@ with sync_playwright() as pw:
     page.wait_for_function("$('photoActionsPreview').naturalWidth>0")
     js("closeModal('photoActionsModal')")
     js("viewNote(db.photos[28].noteId)")
-    page.wait_for_function("$('viewBody').querySelector('img').naturalWidth>0")
-    js("closeModal('viewModal')")
+    page.wait_for_function("$('linkedPhotoEditorPreview').querySelector('img').naturalWidth>0")
+    js("closeModal('noteModal')")
     exported=js("""async()=>{
       window.AndroidAPI={saveBackup:(_,json)=>window.output=json};
       await makeBackup();

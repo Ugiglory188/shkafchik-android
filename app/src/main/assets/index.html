@@ -131,31 +131,54 @@
  <div class="field"><label>Цвет папки</label><div class="palette" id="palette"></div><div class="saved-color-list" id="folderSavedColors"></div><button type="button" class="custom-color-trigger" id="folderCustomColorBtn"><span class="custom-color-preview" id="folderCustomColorPreview"></span><span>Выбрать свой оттенок</span><span class="custom-color-arrow">›</span></button></div>
  <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Сохранить</button></div>
 </div></div>
-<div class="modal-wrap" id="noteModal"><div class="modal">
- <h3 id="noteModalTitle">Новая заметка</h3>
- <div class="field"><label>Название</label><input id="noteTitle" maxlength="100" placeholder="Название заметки"></div>
- <div class="field" id="noteContentField"><label>Содержание</label>
-  <div id="linkedPhotoEditorPreview" class="linked-photo-editor-preview" hidden></div>
-  <div class="editor-toolbar" id="editorToolbar">
-   <button type="button" data-cmd="bold" title="Жирный"><b>B</b></button>
-   <button type="button" data-cmd="italic" title="Курсив"><i>I</i></button>
-   <button type="button" data-cmd="underline" title="Подчёркнутый"><u>U</u></button>
-   <select id="blockFormat" aria-label="Стиль текста"><option value="p">Обычный текст</option><option value="h2">Заголовок</option><option value="h3">Подзаголовок</option></select>
-   <button type="button" data-cmd="insertUnorderedList" title="Маркированный список">☷</button>
-   <button type="button" data-cmd="insertOrderedList" title="Нумерованный список"><span class="ordered-list-icon"><i>1.</i><i>2.</i><i>3.</i></span></button>
-   <button type="button" id="checklistBtn" title="Добавить пункт чек-листа">☑</button>
-   <button type="button" id="imageBtn" title="Вставить фотографию">▧ Фото</button>
-   <button type="button" id="noteColorBtn" title="Цвет заметки">🎨 Цвет</button>
-   <button type="button" id="attachBtn" title="Прикрепить документ или файл">📎 Файл</button>
-  </div>
-  <div id="noteEditor" class="rich-editor" contenteditable="true" data-placeholder="Начни записывать здесь…"></div>
-  <div class="editor-tools-row" id="imageSizeControls" hidden><label id="imageSizeLabel">Размер выбранного фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue">—</span></div>
-  <div id="attachmentList" class="attachment-list"></div>
-  <input id="imageInput" type="file" accept="image/*" hidden>
-  <input id="fileInput" type="file" multiple hidden>
-  <div class="autosave-status" id="autosaveStatus">Автосохранение включено</div>
+<div class="modal-wrap" id="noteModal"><div class="modal sheet">
+ <div id="paperTop">
+  <button data-close="noteModal" aria-label="Назад"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <button id="autosaveStatus" aria-live="polite"></button>
+  <button id="readPaper" aria-label="Читать на весь экран"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+  <button id="paperMore" aria-label="Меню заметки" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v.5m0 6v.5m0 6v.5"/></svg></button>
  </div>
- <div class="actions"><button class="secondary" data-close="noteModal">Закрыть</button><button class="primary" id="saveNote">Сохранить</button></div>
+ <div id="paperMenu" hidden>
+  <div id="paperDates"></div>
+  <button id="noteColorBtn">Цвет заметки</button><button id="paperTheme">Тема</button>
+  <button id="moveNote">Переместить</button><button id="saveNote">Сохранить и закрыть</button>
+  <button id="deleteNote">В корзину</button>
+ </div>
+ <div id="paperScroll">
+  <div class="manuscript">
+   <input id="noteTitle" maxlength="100" placeholder="Заголовок" aria-label="Заголовок" enterkeyhint="next">
+   <div id="readingTitle"></div>
+   <div id="paperDate"></div>
+   <div id="linkedPhotoEditorPreview" class="linked-photo-editor-preview" hidden></div>
+   <div id="noteEditor" class="rich-editor" role="textbox" aria-label="Текст заметки" aria-multiline="true" contenteditable="true" data-placeholder="Начни писать…"></div>
+   <div id="attachmentList" class="attachment-list"></div>
+
+  </div>
+ </div>
+ <div id="paperDock">
+  <div id="paperStats"><span id="wordCount"></span><span id="paperTime"></span></div>
+  <div id="imageSizeControls" hidden><label for="imageSize">Размер фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue"></span></div>
+  <div id="editorToolbar">
+   <div id="paperRow">
+    <button data-cmd="bold" aria-label="Жирный"><b>B</b></button>
+    <button data-cmd="italic" aria-label="Курсив"><i>I</i></button>
+    <button data-cmd="underline" aria-label="Подчёркивание"><u>U</u></button>
+    <button data-panel="ink" aria-label="Цвет букв"><span id="paperInk">A</span></button>
+    <button data-panel="marker" aria-label="Маркер"><span id="paperMarker"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l5 5 12-12-5-5zM6 18l-3 3h5M12 8l5 5"/></svg></span></button>
+    <button data-panel="styles" aria-label="Стиль текста">Aa</button>
+    <button data-panel="lists" aria-label="Списки"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4"/></svg></button>
+    <button data-panel="add" aria-label="Добавить"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M8 12h8m-4-4v8"/></svg></button>
+   </div>
+   <div id="paperPanels" hidden>
+    <div data-tray="ink" hidden></div><div data-tray="marker" hidden></div>
+    <div data-tray="styles" hidden><button data-style="p">Текст</button><button data-style="h2"><b>Глава</b></button><button data-style="h3">Подзаголовок</button></div>
+    <div data-tray="lists" hidden><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Номера</button><button id="checklistBtn">☑ Задачи</button></div>
+    <div data-tray="add" hidden><button id="imageBtn">Фото</button><button id="attachBtn">Файл</button><button id="addDivider">Разделитель</button></div>
+   </div>
+  </div>
+ </div>
+ <button id="exitReading" aria-label="Выйти из чтения"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
+ <input id="imageInput" type="file" accept="image/*" hidden><input id="fileInput" type="file" multiple hidden>
 </div></div>
 <div class="modal-wrap" id="noteColorModal"><div class="modal note-color-modal">
  <h3>Цвет заметки</h3>
@@ -175,10 +198,6 @@
  <h3>Отменить все изменения расположения?</h3>
  <p style="color:#777;font-size:13px;line-height:1.5">Все перемещения и изменения размеров, сделанные в этом режиме, будут отменены.</p>
  <div class="actions"><button class="secondary" id="layoutCancelContinue">Продолжить редактирование</button><button class="primary" id="layoutCancelConfirm">Отменить изменения</button></div>
-</div></div>
-<div class="modal-wrap" id="viewModal"><div class="modal">
- <button class="back" id="closeView">← Назад</button><h3 id="viewTitle"></h3><div id="viewScroll"><div id="viewBody" style="line-height:1.65;color:#555"></div><div id="viewAttachments"></div><div id="viewBottomSpace" aria-hidden="true" style="height:112px;flex:0 0 112px"></div><div id="viewDates" style="display:grid;gap:5px;margin:0 0 2px;padding:11px 12px;background:#f5f5f3;border-radius:12px;color:#777;font-size:11px"></div></div>
- <div class="actions"><button class="move-icon-btn" id="moveNote" aria-label="Переместить заметку" title="Переместить">🔀</button><button class="trash-icon-btn" id="deleteNote" aria-label="Переместить заметку в корзину" title="В корзину">🗑️</button><button class="primary" id="editNote">Редактировать</button></div>
 </div></div>
 <div class="modal-wrap" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
  <div class="delete-confirm-symbol">♲</div>
@@ -244,7 +263,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.73';
+ let version='0.2.74';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -284,6 +303,7 @@ const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setT
 <script src="search.js"></script>
 <script src="editor.js"></script>
 <script src="formatting.js"></script>
+<script src="paper.js"></script>
 <script>
 let moveTarget=null;
 function openMoveDialog(type,id){
@@ -369,7 +389,7 @@ $('confirmMove').onclick=()=>{
     }
    }
  }
- save();closeModal('moveModal');closeModal('viewModal');moveTarget=null;render();toast('Перемещено');
+ save();closeModal('moveModal');moveTarget=null;render();toast('Перемещено');
 };
 </script>
 <script src="trash.js"></script>

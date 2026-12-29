@@ -6,7 +6,7 @@ function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)h
 window.addEventListener('popstate',async e=>{
  const st=e.state?.shkafchik;
  if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
-  if(!await flushEditor()){
+  if(dismissPaperControls()||!await flushEditor()){
    pushNavigation();
    return;
   }

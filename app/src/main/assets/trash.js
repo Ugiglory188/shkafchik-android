@@ -47,7 +47,7 @@ $('confirmDeleteNote').onclick=async()=>{
  if(!n)return;
  const ok=n.hiddenPhotoNote?await trashPhoto(n.photoId):
   await changeTrash(s=>markTrash(s,'note',trashObject(s,'note',n.id),Date.now()),'Перемещено в корзину');
- if(ok){closeModal('deleteNoteConfirmModal');closeModal('viewModal');render()}
+ if(ok){closeModal('deleteNoteConfirmModal');render()}
 };
 function descendants(id){let ids=[id];db.folders.filter(f=>f.parentId===id).forEach(f=>ids.push(...descendants(f.id)));return ids}
 $('moveContents').onclick=async()=>{
