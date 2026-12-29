@@ -1,0 +1,161 @@
+package com.shkafchik.app.test;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+/** Runs inside a fresh emulator only. Each invocation starts a new app process. */
+public final class UpgradeRunner extends Instrumentation {
+    private String phase;
+    private WebView web;
+    private File backup;
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        phase = args.getString("phase");
+        start();
+    }
+
+    private WebView find(View view) {
+        if (view instanceof WebView) return (WebView) view;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                WebView child = find(group.getChildAt(i));
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private void await(String condition) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 45000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            CountDownLatch done = new CountDownLatch(1);
+            boolean[] passed = {false};
+            runOnMainSync(() -> web.evaluateJavascript("Boolean(" + condition + ")", value -> {
+                passed[0] = "true".equals(value);
+                done.countDown();
+            }));
+            if (!done.await(10, TimeUnit.SECONDS)) throw new AssertionError("WebView timeout");
+            if (passed[0]) return;
+            SystemClock.sleep(200);
+        }
+        throw new AssertionError("Timeout checking " + condition);
+    }
+
+    private void execute(String js) {
+        runOnMainSync(() -> web.evaluateJavascript("(async()=>{" + js + "})()", null));
+    }
+
+    private void verify() throws Exception {
+        await("db.folders.some(f=>f.id==='sub' && f.parentId==='root1')");
+        await("db.notes.some(n=>n.id==='n' && n.folderId==='sub' && n.body==='Запись')");
+        await("db.photos.length===1 && db.photos[0].data===localStorage.testImage");
+        await("db.notes.some(n=>n.hiddenPhotoNote && n.id===db.photos[0].noteId && n.body==='Подпись')");
+        await("db.events.some(e=>e.id==='event1' && e.date==='2099-03-01')");
+        await("db.homeSlots.root['photo:pic'].col===3 && document.documentElement.lang==='en'");
+    }
+
+    private void export(int format) throws Exception {
+        // Return a private file instead of asking a human to operate DocumentsUI.
+        IntentFilter filter = new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("application/json");
+        Intent result = new Intent().setData(Uri.fromFile(backup));
+        ActivityMonitor monitor = addMonitor(filter, new ActivityResult(Activity.RESULT_OK, result), true);
+        execute("window.nativeBackupSaveResult=ok=>window.exportDone=ok; await makeBackup();");
+        await("window.exportDone===true");
+        removeMonitor(monitor);
+        JSONObject data = new JSONObject(new String(Files.readAllBytes(backup.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        if (data.getInt("backupFormat") != format ||
+            data.getJSONObject("data").getJSONArray("photos").length() != 1)
+            throw new AssertionError("Unexpected exported backup");
+    }
+
+    @Override public void onStart() {
+        Bundle output = new Bundle();
+        try {
+            String pkg = getTargetContext().getPackageName();
+            Intent launch = new Intent().setClassName(pkg, pkg + ".MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Activity activity = startActivitySync(launch);
+            runOnMainSync(() -> web = find(activity.getWindow().getDecorView()));
+            backup = new File(activity.getFilesDir(), "upgrade-test.json");
+            await("location.hash==='#app' && typeof AndroidAPI.getAppVersion==='function'");
+            if ("seed".equals(phase)) {
+                await("AndroidAPI.getAppVersion().startsWith('0.2.61 ')");
+                execute("""
+                    const image=document.createElement('canvas').toDataURL();
+                    localStorage.testImage=image;
+                    localStorage.shkafchik_language='en';
+                    db.folders.push({id:'root1',name:'Дом',parentId:null},{id:'sub',name:'Планы',parentId:'root1'});
+                    db.notes.push({id:'n',title:'Тест',body:'Запись',folderId:'sub',attachments:[]});
+                    db.events.push({id:'event1',title:'Тест',date:'2099-03-01',time:'12:00',repeat:'yearly'});
+                    db.photos.push({id:'pic',name:'Фото',data:image,parentId:null,size:1});
+                    ensurePhotoNotes();
+                    db.notes.find(n=>n.photoId==='pic').body='Подпись';
+                    db.homeSlots.root={'photo:pic':{col:3,row:2}};
+                    await save();
+                    window.seedDone=true;
+                    """);
+                await("window.seedDone && JSON.parse(localStorage.shkafchik_db).photos.length===1");
+                export(2);
+            } else {
+                await("storageReady");
+                verify();
+                if ("upgrade".equals(phase) || "restore".equals(phase)) {
+                    int format = "upgrade".equals(phase) ? 2 : 3;
+                    String json = new String(Files.readAllBytes(backup.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                    if (new JSONObject(json).getInt("backupFormat") != format)
+                        throw new AssertionError("Wrong restore fixture");
+                    execute("""
+                        db.notes.find(n=>n.id==='n').body='Изменено';
+                        db.photos[0].data=document.createElement('canvas').toDataURL('image/jpeg');
+                        window.changed=await save();
+                        """);
+                    await("window.changed && JSON.parse(localStorage.shkafchik_db).notes[0].body==='Изменено'");
+                    execute("const file=new File([" + JSONObject.quote(json) + "],'test.json');" +
+                        "window.confirm=()=>true;window.alert=()=>{};window.beforeReload=true;" +
+                        "await $('backupFileInput').onchange({target:{files:[file]}});");
+                    await("!window.beforeReload && location.hash==='#app' && storageReady && db.notes[0].body==='Запись'");
+                    verify();
+                    if (format == 2) export(3);
+                } else if ("interrupt".equals(phase)) {
+                    execute("""
+                        const read=idbRequest;
+                        idbRequest=async (...args)=>{
+                          await read(...args);
+                          window.staged=true;
+                          return new Promise(()=>{});
+                        };
+                        db.photos[0].data=document.createElement('canvas').toDataURL('image/jpeg');
+                        db.notes[0].body='Не завершено';
+                        save();
+                        """);
+                    await("window.staged===true");
+                    getTargetContext().getFileStreamPath("staged.flag").createNewFile();
+                    SystemClock.sleep(120000);
+                    throw new AssertionError("Expected external force-stop");
+                } else if (!"restart".equals(phase)) throw new AssertionError("Unknown phase");
+            }
+            SystemClock.sleep(1500);
+            output.putString("result", "PASS_" + phase);
+            finish(Activity.RESULT_OK, output);
+        } catch (Throwable error) {
+            output.putString("error", android.util.Log.getStackTraceString(error));
+            finish(Activity.RESULT_CANCELED, output);
+        }
+    }
+}
