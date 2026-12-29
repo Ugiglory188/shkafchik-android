@@ -737,7 +737,7 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.64';
+ let version='0.2.65';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -970,8 +970,14 @@ function navSnapshot(){return {folder:currentFolder,all:allMode,music:$('musicSc
 function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:navSnapshot()},'','#app')}
 function openModal(id){$(id).classList.add('show');pushNavigation()}
 function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app')}
-window.addEventListener('popstate',e=>{
+window.addEventListener('popstate',async e=>{
  const st=e.state?.shkafchik;
+ if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
+  if(!await flushEditor()){
+   pushNavigation();
+   return;
+  }
+ }
  restoringNavigation=true;
  if(st){
   currentFolder=st.folder && db.folders.some(f=>f.id===st.folder&&!f.deletedAt)?st.folder:null;
@@ -989,7 +995,7 @@ window.addEventListener('popstate',e=>{
 // All dimmed modal overlays close when tapping outside their dialog.
 document.querySelectorAll('.modal-wrap').forEach(overlay=>{
  overlay.addEventListener('click',e=>{
-  if(e.target===overlay) closeModal(overlay.id);
+  if(e.target===overlay) requestClose(overlay.id);
  });
 });
 const translations={
@@ -1080,7 +1086,7 @@ function renderBreadcrumb(){
 }
 function getSearchFolderIds(){
  const scope=searchScope;
- if(scope==='all' || currentFolder===null)return new Set(db.folders.filter(f=>!f.deletedAt).map(f=>f.id));
+ if(scope==='all' || currentFolder===null)return new Set([null,...db.folders.filter(f=>!f.deletedAt).map(f=>f.id)]);
  const ids=new Set([currentFolder]);
  let changed=true;
  while(changed){
@@ -1100,7 +1106,7 @@ function render(){
  if(q){
    const scopeIds=getSearchFolderIds();
    folders=db.folders.filter(f=>!f.deletedAt && scopeIds.has(f.id) && f.name.toLowerCase().includes(q));
-   notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote && scopeIds.has(n.folderId) && ((n.title||'')+' '+(n.body||'')).toLowerCase().includes(q));
+   notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote && scopeIds.has(n.folderId??null) && ((n.title||'')+' '+(n.body||'')).toLowerCase().includes(q));
  }
  const foldersHeading=$('foldersHeading').parentElement;
  const notesHeading=$('notesHeading').parentElement;
@@ -1130,7 +1136,7 @@ function render(){
  }).join('');
  const showFolders=folders.length>0||photos.length>0;
  const showNotes=notes.length>0;
- foldersHeading.style.display=(q&&!showFolders)?'none':'';
+ foldersHeading.style.display=showFolders||layoutEditing?'':'none';
  $('folderGrid').style.display=showFolders?'':'none';
  notesHeading.style.display=showNotes?'':'none';
  $('notesList').style.display=showNotes?'':'none';
@@ -1256,7 +1262,47 @@ function renderPalette(){
 $('saveFolder').onclick=()=>{let name=$('folderName').value.trim();if(!name){toast('Укажи название папки');return}if(editingFolder){let f=db.folders.find(x=>x.id===editingFolder);Object.assign(f,{name,icon:selectedIcon,color:selectedColor})}else db.folders.push({id:uid(),parentId:currentFolder,name,icon:selectedIcon,color:selectedColor,createdAt:Date.now()});save();closeModal('folderModal');render();toast('Папка сохранена')};
 let editorAttachments=[];
 let selectedEditorImage=null;
-let autoSaveTimer=null;
+let autoSaveTimer=null,editorDirty=false,editorRevision=0,editorFlush=null,pendingFiles=0;
+function handleEditorBack(){
+ if(!$('noteModal').classList.contains('show'))return false;
+ // Let the usual history handler dismiss nested controls first.
+ if(document.querySelector('.modal-wrap.show:not(#noteModal)'))return false;
+ if(!editorFlush)finishNote(false);
+ return true;
+}
+function requestClose(id){
+ if(id!=='noteModal')return closeModal(id);
+ return finishNote(false);
+}
+function flushEditor(force=false){
+ if(editorFlush)return editorFlush;
+ if(pendingFiles){
+  toast('Дождись загрузки вложений');
+  return Promise.resolve(false);
+ }
+ clearTimeout(autoSaveTimer);
+ if(!force&&!editorDirty)return Promise.resolve(true);
+ if(!force&&!db.notes.some(n=>n.id===editingNote&&n.hiddenPhotoNote)&&!$('noteTitle').value.trim()&&!plainTextFromEditor()&&
+    !$('noteEditor').querySelector('img')&&!editorAttachments.length){
+  if(editingNote)toast('Пустая правка не сохранена. Прежняя запись оставлена.');
+  editorDirty=false;
+  return Promise.resolve(true);
+ }
+ const modal=$('noteModal');
+ modal.inert=true;
+ editorFlush=persistNote(false).then(ok=>Boolean(ok)&&!editorDirty).finally(()=>{
+  modal.inert=false;
+  editorFlush=null;
+ });
+ return editorFlush;
+}
+async function finishNote(explicit){
+ if(!await flushEditor(explicit))return false;
+ closeModal('noteModal');
+ render();
+ if(explicit)toast('Заметка сохранена');
+ return true;
+}
 let savedEditorRange=null;
 
 function plainTextFromEditor(){
@@ -1294,12 +1340,15 @@ function updateImageControls(){
  }
 }
 function scheduleAutoSave(){
+ editorDirty=true;
+ editorRevision++;
  $('autosaveStatus').textContent='Сохранение…';
  clearTimeout(autoSaveTimer);
  autoSaveTimer=setTimeout(()=>persistNote(true),700);
 }
 let pendingNewNoteFolderId=undefined;
 async function persistNote(silent=false){
+ const revision=editorRevision;
  const title=$('noteTitle').value.trim();
  const htmlBody=$('noteEditor').innerHTML.trim();
  const body=plainTextFromEditor();
@@ -1315,14 +1364,21 @@ async function persistNote(silent=false){
  }
  try{
    if(!await save())throw new Error();
-   $('autosaveStatus').textContent='Сохранено автоматически';
+   if(editorRevision===revision){
+    editorDirty=false;
+    $('autosaveStatus').textContent='Сохранено автоматически';
+   }
    return true;
  }catch(e){
+   if(editorRevision!==revision)return false;
+   editorDirty=true;
    $('autosaveStatus').textContent='Не удалось сохранить — возможно, недостаточно памяти';
    if(!silent)toast('Не удалось сохранить изменения');
  }
 }
 function editNote(id=null,targetFolderId=undefined){
+ if(editorFlush||editorDirty||pendingFiles)return flushEditor().then(ok=>{if(ok)editNote(id,targetFolderId)});
+ editorRevision++;
  clearTimeout(autoSaveTimer);
  editingNote=id;
  pendingNewNoteFolderId=id?undefined:targetFolderId;
@@ -1492,7 +1548,10 @@ $('noteEditor').addEventListener('change',e=>{
 },true);
 $('noteEditor').addEventListener('click',e=>{
  const box=e.target;
- if(box&&box.matches('input[type=checkbox]'))setTimeout(()=>{if(box.checked)box.setAttribute('checked','checked');else box.removeAttribute('checked');scheduleAutoSave()},0);
+ if(box&&box.matches('input[type=checkbox]')){
+  box.toggleAttribute('checked',box.checked);
+  scheduleAutoSave();
+ }
 });
 $('noteEditor').addEventListener('keyup',rememberEditorSelection);
 $('noteEditor').addEventListener('mouseup',rememberEditorSelection);
@@ -1676,9 +1735,11 @@ function insertImageFile(file){
  if(!file.type.startsWith('image/')){toast('Это не изображение');return}
  if(file.size>15*1024*1024){toast('Фото слишком большое (максимум 15 МБ)');return}
  const reader=new FileReader();
+ pendingFiles++;
  reader.onload=()=>{
    const source=reader.result,image=new Image();
    image.onload=()=>{
+     pendingFiles--;
      const maxSide=1800,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
      const canvas=document.createElement('canvas');
      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
@@ -1705,9 +1766,9 @@ function insertImageFile(file){
      selectedEditorImage=img;img.classList.add('selected-image');
      updateImageControls();scheduleAutoSave();toast('Фотография вставлена в текст');
    };
-   image.onerror=()=>toast('Не удалось обработать фотографию');image.src=source;
+   image.onerror=()=>{pendingFiles--;toast('Не удалось обработать фотографию')};image.src=source;
  };
- reader.onerror=()=>toast('Не удалось прочитать фотографию');reader.readAsDataURL(file);
+ reader.onerror=reader.onabort=()=>{pendingFiles--;toast('Не удалось прочитать фотографию')};reader.readAsDataURL(file);
 }
 $('imageBtn').onclick=()=>{
  rememberEditorSelection();
@@ -1733,16 +1794,16 @@ $('fileInput').onchange=e=>{
    }
    if(file.size>15*1024*1024){toast('Файл слишком большой (максимум 15 МиБ)');return}
    const reader=new FileReader();
-   reader.onload=()=>{editorAttachments.push({name:file.name,type:file.type,data:reader.result,size:file.size});renderAttachments();scheduleAutoSave()};
+   pendingFiles++;
+   reader.onerror=reader.onabort=()=>{pendingFiles--;toast('Не удалось прочитать файл')};
+   reader.onload=()=>{pendingFiles--;editorAttachments.push({name:file.name,type:file.type,data:reader.result,size:file.size});renderAttachments();scheduleAutoSave()};
    reader.readAsDataURL(file);
  });
 };
 $('saveNote').onclick=async()=>{
  const title=$('noteTitle').value.trim(),body=plainTextFromEditor();
  if(!title&&!body&&!$('noteEditor').querySelector('img')&&!editorAttachments.length){toast('Добавь текст или файл');return}
- clearTimeout(autoSaveTimer);
- if(!await persistNote(false))return;
- closeModal('noteModal');render();toast('Заметка сохранена');
+ return finishNote(true);
 };
 let moveTarget=null;
 function openMoveDialog(type,id){
@@ -2129,8 +2190,9 @@ function renderCalendar(){
  $('calendarDays').innerHTML=dates.map(d=>{
    const key=dayKey(d),dayNotes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote&&[n.createdAt,n.updatedAt].some(t=>t&&dayKey(new Date(t))===key));
    const dayEvents=db.events.filter(ev=>eventOccursOn(ev,d));
-   const visibleEventMarkers=dayEvents.filter(ev=>ev.color!=='none').slice(0,10);
-   const visibleNoteMarkers=dayNotes.slice(0,10);
+   // Share ten slots across both rows, using free space from the shorter row.
+   const visibleEventMarkers=dayEvents.filter(ev=>ev.color!=='none').slice(0,10-Math.min(5,dayNotes.length));
+   const visibleNoteMarkers=dayNotes.slice(0,10-visibleEventMarkers.length);
    const eventMarkers=visibleEventMarkers.map(ev=>`<i class="calendar-marker-event" style="background:${/^#[0-9a-f]{6}$/i.test(ev.color||'')?ev.color:'#D69B45'}"></i>`).join('');
    const noteMarkers=visibleNoteMarkers.map(()=>'<i class="calendar-marker-note"></i>').join('');
    const markers=`<span class="calendar-markers"><span class="calendar-marker-row">${eventMarkers}</span><span class="calendar-marker-row">${noteMarkers}</span></span>`;
@@ -2812,7 +2874,7 @@ document.addEventListener('click',e=>{
 });
 $('searchToggle').onclick=()=>{const bar=$('searchBar');bar.classList.toggle('hidden');if(!bar.classList.contains('hidden'))$('searchInput').focus();else{$('searchInput').value='';searchScope='current';updateScopePicker();render()}};
 $('settingsBtn').onclick=()=>{ $('backupStatus').textContent='В копию войдут все папки, заметки, фотографии и вложения.'; $('languageSelect').value=db.language||localStorage.getItem('shkafchik_language')||'ru'; openModal('settingsModal'); applyLanguage() };
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>requestClose(b.dataset.close));
 
 async function makeBackup(){
  try{
@@ -2822,7 +2884,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.64',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.65',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');

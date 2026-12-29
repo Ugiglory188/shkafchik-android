@@ -107,11 +107,27 @@ public class ReminderReceiver extends BroadcastReceiver {
             base.set(Calendar.MILLISECOND, 0);
             String[] t = ev.optString("time", "09:00").split(":");
             int hour = Integer.parseInt(t[0]), minute = Integer.parseInt(t[1]);
-            long lead = Math.max(0, ev.optLong("reminder", 0)) * 60000L;
+            long lead = Math.multiplyExact(Math.max(0L, ev.optLong("reminder", 0)), 60000L);
             String repeat = ev.optString("repeat", "none");
             Calendar candidate = (Calendar)base.clone();
             long now = System.currentTimeMillis();
-            for (int day = 0; day <= 3660; day++) {
+            // Anchor recurrence to the original date, but skip elapsed occurrences.
+            Calendar earliest = Calendar.getInstance();
+            earliest.setTimeInMillis(Math.addExact(now + 1000, lead));
+            earliest.set(Calendar.HOUR_OF_DAY, 12);
+            earliest.set(Calendar.MINUTE, 0);
+            earliest.set(Calendar.SECOND, 0);
+            earliest.set(Calendar.MILLISECOND, 0);
+            if (candidate.before(earliest)) candidate = earliest;
+            // Feb 29 can skip a non-leap century (e.g. 2096 to 2104).
+            int horizon = switch (repeat) {
+                case "daily" -> 1;
+                case "weekly" -> 7;
+                case "monthly" -> 62;
+                case "yearly" -> 8 * 366;
+                default -> 0;
+            };
+            for (int day = 0; day <= horizon; day++) {
                 if (day > 0) candidate.add(Calendar.DAY_OF_MONTH, 1);
                 if (!occurs(base, candidate, repeat)) continue;
                 Calendar eventAt = (Calendar)candidate.clone();

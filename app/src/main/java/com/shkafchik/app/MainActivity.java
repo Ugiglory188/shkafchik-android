@@ -267,7 +267,22 @@ public class MainActivity extends Activity {
                 "window.exactAlarmPermissionResult&&window.exactAlarmPermissionResult(" + exact + ");", null));
         }
     }
+    private boolean handlingBack;
+
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (web == null) {
+            super.onBackPressed();
+            return;
+        }
+        if (handlingBack) return;
+        handlingBack = true;
+        // WebView can skip script-created history entries. Give the editor a
+        // chance to finish writing before navigating or leaving the activity.
+        web.evaluateJavascript("typeof handleEditorBack==='function' && handleEditorBack()", handled -> {
+            handlingBack = false;
+            if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack();
+            else super.onBackPressed();
+        });
     }
 }

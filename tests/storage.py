@@ -16,6 +16,75 @@ with sync_playwright() as pw:
     page.set_default_timeout(5000)
     js = page.evaluate
     page.wait_for_function("storageReady")
+    # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
+    assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
+    assert js("""async()=>{
+      db.folders=[{id:'top',name:'Дом',parentId:null},{id:'sub',name:'Этаж',parentId:'top'}];
+      db.notes=[null,'top','sub'].map((folderId,i)=>({id:'n'+i,title:'Тест '+i,folderId,body:'Текст',attachments:[]}));
+      if(!await save())return false;
+      render();
+      if(!$('foldersHeading').offsetHeight)return false;
+      $('searchInput').value='тЕсТ';
+      const count=()=>{render();return $('notesList').querySelectorAll('[data-note]').length};
+      if(count()!==3)return false;
+      currentFolder='top';
+      if(count()!==2)return false;
+      searchScope='all';
+      if(count()!==3)return false;
+      currentFolder=null;$('searchInput').value='';render();
+      return true;
+    }""")
+    js("editNote('n0')")
+    page.locator('#noteTitle').fill('Быстрая правка')
+    js("""()=>{
+      document.querySelector('[data-close=noteModal]').click();
+      editNote('n1');
+    }""")
+    page.wait_for_function("editingNote==='n1' && !editorFlush")
+    assert js("JSON.parse(localStorage.shkafchik_db).notes[0].title==='Быстрая правка'")
+    page.locator('#noteTitle').fill('Тап по фону')
+    js("$('noteModal').click()")
+    page.wait_for_function("!$('noteModal').classList.contains('show')")
+    assert js("JSON.parse(localStorage.shkafchik_db).notes[1].title==='Тап по фону'")
+    js("editNote('n2')")
+    page.locator('#noteTitle').fill('Назад')
+    js("history.back()")
+    page.wait_for_function("!$('noteModal').classList.contains('show')")
+    assert js("JSON.parse(localStorage.shkafchik_db).notes[2].title==='Назад'")
+    assert js("""async()=>{
+      editNote('n0');
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
+      try{
+        $('noteTitle').value='Повтор';
+        $('noteTitle').dispatchEvent(new Event('input'));
+        await requestClose('noteModal');
+        if(!$('noteModal').classList.contains('show')||$('noteModal').inert||
+           JSON.parse(localStorage.shkafchik_db).notes[0].title!=='Быстрая правка')return false;
+      }finally{Storage.prototype.setItem=write}
+      return await requestClose('noteModal');
+    }""")
+    page.reload()
+    page.wait_for_function("storageReady")
+    assert js("db.notes[0].title==='Повтор'")
+    assert js("""()=>{
+      const day=new Date(2030,3,15,12);
+      calendarCursor=day;
+      const markers=(events,notes)=>{
+        db.events=Array.from({length:events},(_,i)=>({id:'e'+i,title:'E',date:dayKey(day),time:'09:00'}));
+        db.notes=Array.from({length:notes},(_,i)=>({id:'n'+i,title:'N',createdAt:+day}));
+        renderCalendar();
+        const cell=document.querySelector('[data-day="2030-04-15"]');
+        return [cell.querySelectorAll('.calendar-marker-event').length,
+                cell.querySelectorAll('.calendar-marker-note').length].join(',');
+      };
+      return markers(12,4)==='6,4' && markers(11,11)==='5,5'
+        && markers(0,12)==='0,10' && markers(12,0)==='10,0' && markers(1,2)==='1,2';
+    }""")
+    js("localStorage.clear()")
+    page.reload()
+    page.wait_for_function("storageReady")
+    print("PASS editor transitions, failed write, search, empty home and marker limit")
     image = js("document.createElement('canvas').toDataURL()")
     old = dict(folders=[], notes=[], photos=[dict(id="p1", data=image)])
     js("data=>localStorage.setItem('shkafchik_db', JSON.stringify(data))", old)
