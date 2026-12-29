@@ -734,11 +734,14 @@ body.layout-mode-active .folder-grid [data-layout-item]:active{transform:scale(.
 
 <div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">В корзину</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
 <div class="photo-lightbox" id="photoLightbox"><button id="closePhotoLightbox" aria-label="Закрыть">×</button><img id="photoLightboxImg" alt="Фотография"></div>
+<script src="calendar-dates.js"></script>
 <script>
+
+const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.66';
+ let version='0.2.67';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
 })();
@@ -2215,7 +2218,6 @@ function setBottomTab(tab){
  $('musicNav').classList.toggle('active',music);
  $('calendarNav').classList.toggle('active',calendar);
 }
-function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function updateCalendarNavDate(){
  const now=new Date();
  $('calendarNavDay').textContent=String(now.getDate());
@@ -2308,18 +2310,6 @@ function startReminderScanner(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanCalendarReminders()});
 window.addEventListener('focus',scanCalendarReminders);
 
-function eventOccursOn(ev,date){
- return occursAtNoon(ev,new Date(ev.date+'T12:00:00'),new Date(date.getFullYear(),date.getMonth(),date.getDate(),12));
-}
-function occursAtNoon(ev,base,target){
- if(target<base)return false;
- const diff=Math.round((target-base)/86400000);
- if(ev.repeat==='daily')return true;
- if(ev.repeat==='weekly')return diff%7===0;
- if(ev.repeat==='monthly')return target.getDate()===base.getDate();
- if(ev.repeat==='yearly')return target.getDate()===base.getDate()&&target.getMonth()===base.getMonth();
- return diff===0;
-}
 function renderCalendar(){
  const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth();
  $('calendarMonth').textContent=calendarCursor.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
@@ -2528,7 +2518,6 @@ document.addEventListener('keydown',e=>{
 
 const dateWheelState={day:1,month:1,year:new Date().getFullYear()};
 const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-function daysInMonth(y,m){return new Date(y,m,0).getDate()}
 function buildDateWheel(id,values,selected,fmt){const el=$(id);el.innerHTML='<div class="date-spacer"></div>'+values.map(v=>`<div class="date-option" data-value="${v}">${fmt?fmt(v):v}</div>`).join('')+'<div class="date-spacer"></div>';el.querySelectorAll('[data-value]').forEach(o=>o.onclick=()=>el.scrollTo({top:(Number(o.dataset.value)-values[0])*44,behavior:'smooth'}));const target=Math.max(0,(selected-values[0])*44);el.style.scrollSnapType='none';el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;el.style.scrollSnapType='y mandatory';updateDateWheel(id);});});updateDateWheel(id);el.onscroll=()=>updateDateWheel(id)}
 function updateDateWheel(id){const el=$(id),opts=[...el.querySelectorAll('[data-value]')];if(!opts.length)return;const i=Math.max(0,Math.min(opts.length-1,Math.round(el.scrollTop/44)));opts.forEach((o,n)=>o.classList.toggle('selected',i===n));const v=Number(opts[i].dataset.value);if(id==='dateDayWheel')dateWheelState.day=v;if(id==='dateMonthWheel')dateWheelState.month=v;if(id==='dateYearWheel')dateWheelState.year=v}
 function refreshDateWheel(){dateWheelState.day=Math.min(dateWheelState.day,daysInMonth(dateWheelState.year,dateWheelState.month));buildDateWheel('dateDayWheel',Array.from({length:daysInMonth(dateWheelState.year,dateWheelState.month)},(_,i)=>i+1),dateWheelState.day,v=>String(v).padStart(2,'0'));buildDateWheel('dateMonthWheel',Array.from({length:12},(_,i)=>i+1),dateWheelState.month,v=>monthNames[v-1]);const y=dateWheelState.year;buildDateWheel('dateYearWheel',Array.from({length:323},(_,i)=>1900+i),y,v=>String(v))}
@@ -3047,7 +3036,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.66',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.67',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');

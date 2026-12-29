@@ -4,18 +4,32 @@ import os
 import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from web_assets import serve_app
 
 page_file = Path(__file__).resolve().parents[1] / "app/src/main/assets/index.html"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN") or shutil.which("chromium"))
-    page = browser.new_page()
+    page = browser.new_page(timezone_id="America/New_York")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.route("**/*", lambda route: route.fulfill(path=page_file) if route.request.url.endswith("/index.html") else route.abort())
+    serve_app(page, page_file)
     page.goto("http://localhost/index.html")
     page.set_default_timeout(5000)
     js = page.evaluate
     page.wait_for_function("storageReady")
+    assert js("""() => {
+      const occurs = (date, repeat, target) =>
+        eventOccursOn({date, repeat}, new Date(target+'T00:00:00'));
+      return daysInMonth(2024,2)===29 && daysInMonth(2100,2)===28 &&
+        dayKey(new Date(2222,0,1))==='2222-01-01' &&
+        !occurs('2024-03-10','daily','2024-03-09') &&
+        occurs('2024-03-03','weekly','2024-03-10') &&
+        !occurs('2024-01-31','monthly','2024-02-29') &&
+        occurs('2024-01-31','monthly','2024-03-31') &&
+        !occurs('2024-02-29','yearly','2025-02-28') &&
+        occurs('2024-02-29','yearly','2028-02-29');
+    }""")
+    print("PASS calendar dates, DST and recurrences")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
     assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
     assert js("""async()=>{
