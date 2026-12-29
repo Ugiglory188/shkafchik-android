@@ -1,41 +1,6 @@
-function renderBreadcrumb(){
- let p=folderPath(currentFolder);
- let html=`<button class="crumb ${!currentFolder?'current':''}" data-go="root">Главная</button>`;
- p.forEach((f,i)=>html+=`<span>›</span><button class="crumb ${i===p.length-1?'current':''}" data-go="${f.id}">${esc(f.name)}</button>`);
- $('breadcrumb').innerHTML=html;
- $('breadcrumb').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{currentFolder=b.dataset.go==='root'?null:b.dataset.go;allMode=false;render();pushNavigation()});
- const banner=$('locationBanner');
- const active=p[p.length-1];
- if(active && !allMode){
-   banner.classList.remove('hidden');
-   banner.style.setProperty('--folder-accent',active.color);
-   banner.innerHTML=`<div class="folder-view-label">СЕЙЧАС ОТКРЫТА ПАПКА</div><div class="location-title"><span class="location-icon" style="background:${active.color}22;color:${active.color}">${active.icon}</span><span>${esc(active.name)}</span></div><div class="location-caption">Содержимое этой папки</div>`;
- } else { banner.classList.add('hidden'); banner.innerHTML=''; }
-}
-function getSearchFolderIds(){
- const scope=searchScope;
- if(scope==='all' || currentFolder===null)return new Set([null,...db.folders.filter(f=>!f.deletedAt).map(f=>f.id)]);
- const ids=new Set([currentFolder]);
- let changed=true;
- while(changed){
-   changed=false;
-   db.folders.forEach(f=>{
-     if(!f.deletedAt && ids.has(f.parentId) && !ids.has(f.id)){ids.add(f.id);changed=true;}
-   });
- }
- return ids;
-}
 function render(){
  renderBreadcrumb();
- let q=$('searchInput').value.trim().toLowerCase();
- let folders=db.folders.filter(f=>f.parentId===currentFolder&&!f.deletedAt);
- let notes=db.notes.filter(n=>n.folderId===currentFolder&&!n.deletedAt&&!n.hiddenPhotoNote);
- if(allMode){folders=[];notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote)}
- if(q){
-   const scopeIds=getSearchFolderIds();
-   folders=db.folders.filter(f=>!f.deletedAt && scopeIds.has(f.id) && f.name.toLowerCase().includes(q));
-   notes=db.notes.filter(n=>!n.deletedAt&&!n.hiddenPhotoNote && scopeIds.has(n.folderId??null) && ((n.title||'')+' '+(n.body||'')).toLowerCase().includes(q));
- }
+ const {q,folders,notes}=filterHomeEntries();
  const foldersHeading=$('foldersHeading').parentElement;
  const notesHeading=$('notesHeading').parentElement;
  $('foldersHeading').textContent=q?'Найденные папки':'Папки и фотографии';
