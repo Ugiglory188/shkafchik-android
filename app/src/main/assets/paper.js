@@ -72,6 +72,7 @@ function paperTheme(){
  const theme=localStorage.getItem('paperTheme')||'auto';
  const dark=theme==='dark'||(theme==='auto'&&(window.AndroidAPI?.systemDark?.()??paperSystem.matches));
  $('noteModal').classList.toggle('dark',dark);
+ $('eventModal').classList.toggle('dark',dark);
  $('paperTheme').textContent='Тема · '+({auto:'системная',dark:'тёмная',light:'светлая'}[theme]);
 }
 paperSystem.addListener(paperTheme);

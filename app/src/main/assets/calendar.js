@@ -99,19 +99,44 @@ function openCalendarEventActions(id){
  $('calendarEventActionsTitle').textContent=ev.title||'Без названия';
  openModal('calendarEventActions');
 }
-let editingCalendarEvent=null;
+let editingCalendarEvent=null,initialEventState='',eventPalette=[];
+function eventState(){
+ return JSON.stringify([draft,$('eventTitle').value,$('eventDescription').value,
+  $('eventRepeat').value,$('eventReminder').value,selectedEventColor,eventPalette]);
+}
+function mayLeaveEvent(){
+ return !document.body.inert && (eventState()===initialEventState ||
+  confirm('Выйти без сохранения? Изменения события и палитры будут потеряны.'));
+}
+function handleEventBack(){
+ if(!$('eventModal').classList.contains('show'))return false;
+ if(dismissPicker())return true;
+ if($('noteColorModal').classList.contains('show'))closeModal('noteColorModal');
+ else if(mayLeaveEvent())closeModal('eventModal');
+ return true;
+}
+function fitEventText(){
+ for(const field of [$('eventTitle'),$('eventDescription')]){
+  field.style.height='auto';
+  field.style.height=field.scrollHeight+'px';
+ }
+}
+$('eventTitle').oninput=$('eventDescription').oninput=fitEventText;
+window.addEventListener('resize',()=>{if($('eventModal').classList.contains('show'))fitEventText()});
+
 let selectedEventColor='#D69B45';
 function setEventColor(color){
  selectedEventColor=color;
+ $('eventModal').style.setProperty('--event-accent',/^#[0-9a-f]{6}$/i.test(color)?color:'transparent');
  $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.classList.toggle('selected',b.dataset.eventColor===color));
- if(typeof renderEventSavedColors==='function')renderEventSavedColors();
+ renderEventSavedColors();
 }
 $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.onclick=()=>setEventColor(b.dataset.eventColor));
 function renderEventSavedColors(){
  const box=$('eventSavedColors');if(!box)return;
- box.innerHTML=(db.eventColors||[]).map((c,i)=>`<span class="saved-color-item"><button type="button" class="event-color-swatch ${selectedEventColor===c?'selected':''}" style="--swatch:${c}" data-event-saved-color="${c}" aria-label="Применить цвет"></button><button type="button" class="saved-color-remove" data-event-color-remove="${i}" aria-label="Удалить сохранённый цвет">×</button></span>`).join('')||'<span class="saved-color-empty">Сохранённых цветов пока нет</span>';
- box.querySelectorAll('[data-event-saved-color]').forEach(b=>b.onclick=()=>{setEventColor(b.dataset.eventSavedColor);renderEventSavedColors()});
- box.querySelectorAll('[data-event-color-remove]').forEach(b=>b.onclick=()=>{db.eventColors.splice(Number(b.dataset.eventColorRemove),1);save();renderEventSavedColors()});
+ box.innerHTML=eventPalette.map((c,i)=>`<span class="saved-color-item"><button type="button" class="event-color-swatch ${selectedEventColor===c?'selected':''}" style="--swatch:${c}" data-event-saved-color="${c}" aria-label="Применить цвет"></button><button type="button" class="saved-color-remove" data-event-color-remove="${i}" aria-label="Удалить сохранённый цвет">×</button></span>`).join('');
+ box.querySelectorAll('[data-event-saved-color]').forEach(b=>b.onclick=()=>setEventColor(b.dataset.eventSavedColor));
+ box.querySelectorAll('[data-event-color-remove]').forEach(b=>b.onclick=()=>{eventPalette.splice(Number(b.dataset.eventColorRemove),1);renderEventSavedColors()});
 }
 renderEventSavedColors();
 
@@ -233,9 +258,8 @@ let draft;
 const endpoints=[['date','time','Начало'],['endDate','endTime','Окончание']];
 for(const [date,time,label] of endpoints){
  const row=document.createElement('div');
- row.className='row';
- row.innerHTML='<div class="field"><label>'+label+'</label><input readonly role="button"></div>'+
-  '<div class="field"><label>Время</label><input readonly role="button"></div>';
+ row.className='event-setting';
+ row.innerHTML='<span>'+label+'</span><input readonly role="button"><input readonly role="button">';
  const [d,t]=row.querySelectorAll('input');
  d.id=date;t.id=time;
  d.setAttribute('aria-label',label+' · дата');
@@ -250,7 +274,7 @@ function displayRange(){
  for(const [date,time] of endpoints){
   $(date).value=draft[date].split('-').reverse().join('.');
   $(time).value=draft[time];
-  $(time).parentElement.hidden=draft.allDay;
+  $(time).hidden=draft.allDay;
  }
  const error=CalendarDates.rangeError(draft);
  $('rangeError').textContent=error;
@@ -261,9 +285,13 @@ function changeRange(key,value){
  displayRange();
 }
 $('allDay').onchange=e=>changeRange('allDay',e.target.checked);
-$('eventCustomColorBtn').onclick=()=>openCustomColorPicker('event',selectedEventColor);
+$('eventCustomColorBtn').onclick=()=>openCustomColorPicker('event',selectedEventColor==='none'?'#D69B45':selectedEventColor);
 
 function editCalendarEvent(id){
+ if($('eventModal').classList.contains('show')){
+  if(activePicker||$('noteColorModal').classList.contains('show')||!mayLeaveEvent())return;
+  closeModal('eventModal');
+ }
  const ev=id?db.events.find(x=>x.id===id):null;editingCalendarEvent=id||null;
  $('eventModalTitle').textContent=ev?'Изменить событие':'Новое событие';
  $('eventTitle').value=ev?.title||'';
@@ -272,9 +300,14 @@ function editCalendarEvent(id){
  $('eventDescription').value=ev?.description||'';
  $('eventRepeat').value=ev?.repeat||'none';
  $('eventReminder').value=String(ev?.reminder??0);
- setEventColor(ev?.color??'#D69B45');renderEventSavedColors();
+ eventPalette=[...(db.eventColors||[])];
+ setEventColor(ev?.color??'#D69B45');
+ initialEventState=eventState();
+ paperTheme();
  $('deleteEvent').style.display=ev?'block':'none';
  openModal('eventModal');
+ fitEventText();
+ $('eventScroll').scrollTop=0;
 }
 
 let selectedCalendarNoteFolder='__root__';
@@ -312,17 +345,18 @@ $('confirmCalendarNoteFolder').onclick=()=>{
  editNote(null,folderId);
 };
 $('addCalendarEvent').onclick=()=>editCalendarEvent(null);
-$('cancelEvent').onclick=()=>closeModal('eventModal');
+$('cancelEvent').onclick=handleEventBack;
 $('calendarPrev').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
 $('calendarNext').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
 $('calendarNav').onclick=()=>{setBottomTab('calendar');renderCalendar();pushNavigation()};
 
-async function storeEvents(events){
+async function storeEvents(events,eventColors=db.eventColors){
  if(document.body.inert)return false;
  document.body.inert=true;
  try{
-  if(!await saveDatabase({...db,events}))return false;
+  if(!await saveDatabase({...db,events,eventColors}))return false;
   db.events=events;
+  db.eventColors=eventColors;
   scanCalendarReminders();
   return true;
  }finally{document.body.inert=false}
@@ -336,7 +370,7 @@ $('saveEvent').onclick=async()=>{
  const events=editingCalendarEvent
   ?db.events.map(e=>e.id===editingCalendarEvent?{...e,...data}:e)
   :[...db.events,{id:uid(),...data,createdAt:Date.now()}];
- if(!await storeEvents(events))return;
+ if(!await storeEvents(events,eventPalette))return;
  const [yy,mm,dd]=data.date.split('-').map(Number);
  calendarSelected=new Date(yy,mm-1,dd);
  calendarCursor=new Date(yy,mm-1,1);
