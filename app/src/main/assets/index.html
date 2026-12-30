@@ -69,10 +69,9 @@
 <div class="modal-wrap" id="eventModal"><div class="modal">
  <h3 id="eventModalTitle">Новое событие</h3>
  <div class="field"><label for="eventTitle">Название события</label><input id="eventTitle" maxlength="90" placeholder="Например, позвонить папе"></div>
- <div class="row">
-  <div class="field" style="flex:1"><label for="eventDate">Дата</label><input id="eventDateDisplay" type="text" readonly inputmode="none" aria-label="Дата события" placeholder="Выбрать дату" role="button" onclick="openEventDatePicker();return false;"><input id="eventDate" type="hidden"></div>
-  <div class="field" style="flex:1"><label for="eventTime">Время</label><input id="eventTime" type="text" value="" readonly inputmode="none" aria-label="Время события" role="button" onclick="openEventTimePicker();return false;"></div>
- </div>
+ <label><input type="checkbox" id="allDay"> Весь день</label> <small id="allDayHint" hidden>Напоминание от 09:00</small>
+ <div id="eventRange"></div>
+ <small id="rangeError" role="alert"></small>
  <div class="field"><label for="eventDescription">Описание</label><textarea id="eventDescription" placeholder="Подробности события..." rows="3"></textarea></div>
  <div class="field"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
  <div class="field"><label>Цвет события</label><div class="event-color-picker" id="eventColorPicker">
@@ -272,9 +271,10 @@
 <div class="toast" id="toast"></div>
 
 
-<div class="time-wheel-overlay" id="eventTimeWheel" aria-hidden="true" onclick="if(event.target===this)closeEventTimePicker()">
+<div class="time-wheel-overlay" id="eventTimeWheel" aria-hidden="true" >
  <div class="time-wheel-card">
   <div class="time-wheel-heading">Время события</div>
+  <div class="date-tools"><input inputmode="numeric" maxlength="2" id="pickHour" aria-label="Часы"> : <input inputmode="numeric" maxlength="2" id="pickMinute" aria-label="Минуты"></div>
   <div class="time-wheel-columns">
    <div class="time-wheel-column" id="timeHourWheel" aria-label="Часы"></div>
    <div class="time-wheel-separator">:</div>
@@ -286,7 +286,23 @@
   </div>
  </div>
 </div>
-<div class="picker-overlay" id="eventDateWheel" aria-hidden="true"><div class="picker-card date-picker-card"><h3>Дата события</h3><div class="date-wheel-head"><span>День</span><span>Месяц</span><span>Год</span></div><div class="date-wheel-row"><div class="date-wheel-column" id="dateDayWheel"></div><div class="date-wheel-column" id="dateMonthWheel"></div><div class="date-wheel-column" id="dateYearWheel"></div></div><div class="picker-actions"><button type="button" class="secondary" id="cancelEventDate">Отмена</button><button type="button" class="primary" id="confirmEventDate">Готово</button></div></div></div>
+<div class="picker-overlay" id="eventDateWheel" aria-hidden="true">
+ <div class="picker-card">
+  <div class="date-tools">
+   <select id="pickMonth" aria-label="Месяц"></select>
+   <select id="pickYear" aria-label="Год"></select>
+  </div>
+  <div id="pickDays"></div>
+  <div class="date-tools">
+   <button id="pickToday" class="secondary">Сегодня</button>
+   <button id="pickTomorrow" class="secondary">Завтра</button>
+  </div>
+  <div class="picker-actions">
+   <button class="secondary" id="cancelEventDate">Отмена</button>
+   <button class="primary" id="confirmEventDate">Готово</button>
+  </div>
+ </div>
+</div>
 <div class="picker-overlay" id="customColorModal" aria-hidden="true"><div class="picker-card color-picker-card"><h3>Выберите цвет</h3><div class="color-preview-large" id="customColorPreview"></div><label class="color-range-label">Оттенок <span id="hueValue">180°</span></label><input type="range" id="colorHue" min="0" max="360" value="180"><label class="color-range-label">Насыщенность <span id="satValue">55%</span></label><input type="range" id="colorSat" min="0" max="100" value="55"><label class="color-range-label">Яркость <span id="lightValue">45%</span></label><input type="range" id="colorLight" min="8" max="92" value="45"><div class="picker-actions"><button type="button" class="secondary" id="cancelCustomColor">Отмена</button><button type="button" class="secondary" id="saveCustomColor">Сохранить цвет</button><button type="button" class="primary" id="confirmCustomColor">Установить</button></div></div></div>
 
 <div class="modal-wrap workspace" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Отмена</button><button class="primary" id="applyPhotoSize">Готово</button></div></div></div>
@@ -298,7 +314,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.82';
+ let version='0.2.83';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');

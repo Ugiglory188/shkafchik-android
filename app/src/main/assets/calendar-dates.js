@@ -17,5 +17,53 @@ function occursAtNoon(ev,base,target){
 
 function daysInMonth(y,m){return new Date(y,m,0).getDate()}
 
-return Object.freeze({ dayKey, eventOccursOn, occursAtNoon, daysInMonth });
+// UTC here is a coordinate for wall-clock arithmetic only. Alarms use local time.
+function stamp(date,time='00:00'){return Date.parse(date+'T'+time+':00Z')}
+function duration(e){
+ return e.allDay?stamp(e.endDate)-stamp(e.date):stamp(e.endDate,e.endTime)-stamp(e.date,e.time);
+}
+function setDuration(e,ms){
+ const iso=new Date(stamp(e.date,e.allDay?'00:00':e.time)+ms).toISOString();
+ e.endDate=iso.slice(0,10);
+ if(!e.allDay)e.endTime=iso.slice(11,16);
+}
+function eventRange(ev,date,time){
+ const e={date:ev?.date||date,time:ev?ev.time||'09:00':time,
+  allDay:ev?.allDay??(!!ev&&!ev.time),endManual:!!ev?.endManual,
+  endDate:ev?.endDate,endTime:ev?.endTime||'10:00'};
+ if(!e.endDate)setDuration(e,e.allDay?0:Math.min(3600000,stamp('2222-12-31','23:59')-stamp(e.date,e.time)));
+ return e;
+}
+function changeRange(old,key,value){
+ const e={...old,[key]:value};
+ if(key==='endDate'||key==='endTime'){
+  if(old[key]!==value)e.endManual=true;
+  if(key==='endTime'&&e.endDate===e.date&&value<e.time)setDuration(e,86400000+duration(e));
+ }else if(!e.endManual&&key!=='allDay'){
+  setDuration(e,duration(old));
+ }else if(key==='allDay'&&!value&&!e.endManual&&duration(e)<0){
+  setDuration(e,86400000+duration(e));
+ }
+ return e;
+}
+function rangeError(e){
+ if(!Number.isFinite(duration(e))||e.date<'1900-01-01'||e.endDate>'2222-12-31')return 'Выбери даты с 1900 по 2222 год';
+ return duration(e)<0?'Окончание раньше начала. Измени дату или время.':'';
+}
+// Check the latest possible start, without expanding a long series day by day.
+function coversDay(ev,base,target){
+ if(occursAtNoon(ev,base,target))return true;
+ if(!ev.endDate||target<base||ev.endDate===ev.date)return false;
+ const span=(stamp(ev.endDate)-stamp(ev.date))/86400000-(!ev.allDay&&ev.endTime==='00:00'?1:0);
+ if(!ev.repeat||ev.repeat==='none')return Math.round((target-base)/86400000)<=span;
+ const d=new Date(target);
+ const limit=Math.min(span,ev.repeat==='weekly'?7:ev.repeat==='monthly'?62:8*366);
+ for(let i=1;i<=limit;i++){
+  d.setDate(d.getDate()-1);
+  if(d<base)break;
+  if(occursAtNoon(ev,base,d))return true;
+ }
+ return false;
+}
+return Object.freeze({dayKey,eventOccursOn,occursAtNoon,daysInMonth,eventRange,changeRange,rangeError,coversDay});
 })();

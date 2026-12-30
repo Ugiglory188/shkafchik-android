@@ -301,7 +301,7 @@ header>.row{flex:0 0 auto;margin-left:auto;gap:8px!important}
 .time-wheel-heading{text-align:center;font-size:19px;font-weight:650;margin:0 0 18px;color:var(--text,#222)}
 .time-wheel-columns{height:244px;display:flex;align-items:center;justify-content:center;position:relative;gap:8px}
 .time-wheel-columns:before{content:"";position:absolute;left:12px;right:12px;top:100px;height:44px;border-radius:12px;background:rgba(100,120,130,.12);pointer-events:none}
-.time-wheel-column{touch-action:none;height:244px;width:94px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative;z-index:1}
+.time-wheel-column{touch-action:pan-y;height:244px;width:94px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative;z-index:1}
 .time-wheel-column::-webkit-scrollbar{display:none}
 .time-wheel-spacer{height:100px;flex:none}
 .time-wheel-option{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:23px;font-weight:500;color:var(--text,#222);opacity:.48;cursor:pointer;user-select:none}
@@ -328,7 +328,7 @@ html.time-picker-open,body.time-picker-open{overflow:hidden!important}
 #eventTimeWheel.open{display:flex!important}
 #eventTimeWheel .time-wheel-card{
  width:min(100%,520px)!important;max-height:calc(100% - 20px)!important;
- overflow:visible!important;border-radius:28px 28px 20px 20px!important;
+ overflow:auto!important;border-radius:28px 28px 20px 20px!important;
  margin:0 auto!important;flex:0 0 auto!important;
 }
 #eventTimeWheel .time-wheel-actions{position:relative;z-index:2}
@@ -337,7 +337,7 @@ html.time-picker-open,body.time-picker-open{overflow:hidden!important}
 
 .app-version{margin:22px 4px 96px;text-align:center;color:var(--muted,#929292);font-size:11px;line-height:1.4;letter-spacing:.2px;opacity:.8;pointer-events:none}
 
-.header-version{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.15px;opacity:.85}.app-version{display:none!important}#eventDate{cursor:pointer}.event-color-custom{width:30px;height:30px;border-radius:50%;border:1px dashed var(--muted);background:var(--soft);color:var(--ink);font-size:22px;line-height:1;padding:0}.custom-color-trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--surface);color:var(--ink);text-align:left;margin-top:12px}.custom-color-preview{width:34px;height:34px;border-radius:10px;background:#399b68;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}.custom-color-arrow{margin-left:auto;font-size:24px;color:var(--muted)}.picker-overlay{position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.picker-overlay.open{display:flex}.picker-card{width:min(100%,520px);background:var(--surface);border-radius:28px 28px 20px 20px;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.2);max-height:88dvh;overflow:auto}.picker-card h3{font-size:21px;margin:0 0 20px;text-align:center}.date-wheel-head,.date-wheel-row{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;gap:8px;text-align:center}.date-wheel-head{font-size:12px;color:var(--muted);margin-bottom:7px}.date-wheel-column{height:220px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;position:relative;background:var(--soft);border-radius:14px}.date-wheel-column::-webkit-scrollbar{display:none}.date-option,.date-spacer{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center}.date-wheel-column .date-spacer{height:88px;min-height:88px;flex:0 0 88px}.date-option{font-size:17px;color:var(--muted)}.date-option.selected{font-size:19px;font-weight:700;color:var(--ink);background:rgba(120,130,140,.12)}.picker-actions{display:flex;gap:10px;margin-top:22px}.picker-actions button{flex:1;min-height:50px;border-radius:16px}.color-preview-large{height:58px;border-radius:16px;border:1px solid rgba(0,0,0,.12);margin-bottom:18px}.color-range-label{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);margin:14px 0 6px}#customColorModal input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.header-version{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.15px;opacity:.85}.app-version{display:none!important}#eventDate{cursor:pointer}.event-color-custom{width:30px;height:30px;border-radius:50%;border:1px dashed var(--muted);background:var(--soft);color:var(--ink);font-size:22px;line-height:1;padding:0}.custom-color-trigger{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--surface);color:var(--ink);text-align:left;margin-top:12px}.custom-color-preview{width:34px;height:34px;border-radius:10px;background:#399b68;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}.custom-color-arrow{margin-left:auto;font-size:24px;color:var(--muted)}.picker-overlay{position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.picker-overlay.open{display:flex}.picker-card{width:min(100%,520px);background:var(--surface);border-radius:28px 28px 20px 20px;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.2);max-height:88dvh;overflow:auto}.picker-card h3{font-size:21px;margin:0 0 20px;text-align:center}.picker-actions{display:flex;gap:10px;margin-top:22px}.picker-actions button{flex:1;min-height:50px;border-radius:16px}.color-preview-large{height:58px;border-radius:16px;border:1px solid rgba(0,0,0,.12);margin-bottom:18px}.color-range-label{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);margin:14px 0 6px}#customColorModal input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 /* Prevent the brief Android WebView blue tap-highlight flash on controls and list rows */
 *, *::before, *::after {
   -webkit-tap-highlight-color: transparent !important;
@@ -755,3 +755,17 @@ body.layout-mode-active .home-section-head:not(.notes-section-head){
 .no-motion .modal-wrap.workspace,.no-motion .workspace>.modal{transition:none}
 .app.motion-veil{margin:0;min-height:0;max-width:none;padding:0;overflow:hidden}
 .photo-in-flight #linkedPhotoEditorPreview img{visibility:hidden}
+
+#eventRange .field{flex:1;min-width:0}
+#eventRange .field[hidden]{display:none!important}
+#eventRange input{width:100%;cursor:pointer}
+#allDay{width:auto;accent-color:var(--accent)}
+#rangeError{color:#ac3737}
+.date-tools{display:flex;align-items:center;justify-content:center;gap:12px}
+.date-tools select,.date-tools input{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:17px}
+.date-tools input{width:76px;text-align:center}
+.date-tools input:invalid{border-color:#ac3737}
+#pickDays{display:grid;grid-template-columns:repeat(7,1fr);margin:14px 0;text-align:center}
+#pickDays small{color:var(--muted);padding-bottom:6px}
+#pickDays button{height:38px;padding:0;border-radius:12px;background:transparent;color:var(--ink)}
+#pickDays button[aria-pressed=true]{background:var(--accent);color:white}

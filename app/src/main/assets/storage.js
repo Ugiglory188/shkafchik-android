@@ -192,12 +192,13 @@ async function commitSnapshot(snapshot){
  }
  syncNativeReminders(snapshot);
 }
-function save(){
+function save(){return saveDatabase(db)}
+function saveDatabase(source){
  if(restoring||!storageReady){
   toast('Сохранение временно недоступно');
   return Promise.resolve(false);
  }
- const snapshot=capture(db);
+ const snapshot=capture(source);
  photoWriteQueue=photoWriteQueue.then(()=>commitSnapshot(snapshot)).then(()=>true).catch(err=>{
   toast(err.name==='QuotaExceededError'?'Недостаточно места для сохранения':'Изменения не сохранены. Проверь свободное место.');
   return false;
