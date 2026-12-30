@@ -256,7 +256,7 @@ header>.row{flex:0 0 auto;margin-left:auto;gap:8px!important}
 }
 
 .calendar-day-notes{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
-.calendar-day-title{font-size:16px;font-weight:700;margin:0 0 10px}
+.calendar-day-title{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px;font-weight:700;margin:0 0 10px}
 .calendar-note{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line);width:100%;border-left:0;border-right:0;border-top:0;background:transparent;color:var(--ink);text-align:left}
 .calendar-note span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .calendar-note small{margin-left:auto;color:var(--muted);font-size:10px;white-space:nowrap}
@@ -811,3 +811,34 @@ body.layout-mode-active .home-section-head:not(.notes-section-head){
  #eventRange input{width:6.7em}
  #eventRange input:last-child{width:3.7em}
 }
+
+/* Keep the day below existing editors, above the calendar and bottom bar. */
+body.day-open #calendarScreen{z-index:6!important}
+#dayPage{inset:0;z-index:7!important;padding:env(safe-area-inset-top) 0 0;overflow:hidden}
+#dayPage.visible{display:flex;flex-direction:column}
+.day-bar,#dayHero{display:flex;align-items:center;justify-content:space-between}
+.day-bar{padding:4px 10px;flex:none}
+.day-bar button,#dayHero button{display:grid;place-items:center;background:none;border:0;color:inherit;width:44px;height:44px;border-radius:50%}
+#dayPage svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#dayPage #dayCreate{background:var(--ink);color:var(--surface);width:40px;height:40px}
+#dayScroll{overflow:auto;overscroll-behavior:contain;flex:1;touch-action:pan-y pinch-zoom;overflow-anchor:none}
+.day-body{max-width:640px;margin:auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+#dayHero{height:clamp(170px,26vh,270px);margin-bottom:20px}
+#dayHero button{color:var(--muted)}
+#dayHeading{text-align:center;line-height:1.25;color:var(--muted);font-size:15px;transform-origin:center top}
+#dayMonth,#dayWeek{display:block}
+#dayMonth::first-letter,#dayWeek::first-letter{text-transform:uppercase}
+#dayNumber{display:block;font:normal clamp(94px,15vh,154px)/1.04 Georgia,"Noto Serif",serif;color:var(--ink);letter-spacing:-.04em;padding-right:.04em}
+#dayCompact{opacity:0;font:600 16px Georgia,"Noto Serif",serif}
+#dayCards{display:grid;gap:10px}
+.day-card{border:0;border-radius:18px;text-align:left;color:inherit;padding:15px 17px;position:relative;isolation:isolate;overflow:hidden;overflow-wrap:anywhere;min-width:0;background:var(--bg)}
+.day-card::before{content:"";position:absolute;inset:0;background:var(--tint);opacity:.19;z-index:-1}
+.day-card strong,.day-description{display:block;white-space:pre-wrap}
+.day-card strong{font-size:17px;line-height:1.32;margin-top:5px}
+.day-description{margin-top:7px;font-size:14px;line-height:1.5;opacity:.86}
+.day-time{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.day-time b{border-radius:12px;padding:2px 9px;background:var(--ink);color:var(--surface);font-size:11px}
+#dayNotes:not(:empty){margin-top:26px}
+#dayNotes h3{margin:0 0 6px;font-size:15px}
+#dayNotes .calendar-note span{font-size:15px}
+#openDay{border:0;background:var(--bg);color:inherit;padding:8px 10px;border-radius:12px;font:500 12px system-ui;white-space:nowrap}

@@ -51,10 +51,10 @@ function rangeError(e){
  return duration(e)<0?'Окончание раньше начала. Измени дату или время.':'';
 }
 // Check the latest possible start, without expanding a long series day by day.
-function coversDay(ev,base,target){
+function coversDay(ev,base,target,daysBack){
  if(occursAtNoon(ev,base,target))return true;
  if(!ev.endDate||target<base||ev.endDate===ev.date)return false;
- const span=(stamp(ev.endDate)-stamp(ev.date))/86400000-(!ev.allDay&&ev.endTime==='00:00'?1:0);
+ const span=daysBack??((stamp(ev.endDate)-stamp(ev.date))/86400000-(!ev.allDay&&ev.endTime==='00:00'?1:0));
  if(!ev.repeat||ev.repeat==='none')return Math.round((target-base)/86400000)<=span;
  const d=new Date(target);
  const limit=Math.min(span,ev.repeat==='weekly'?7:ev.repeat==='monthly'?62:8*366);
@@ -65,5 +65,22 @@ function coversDay(ev,base,target){
  }
  return false;
 }
-return Object.freeze({dayKey,eventOccursOn,occursAtNoon,daysInMonth,eventRange,changeRange,rangeError,coversDay});
+// Compare the local clock with each possible start, including overnight repeats.
+function isCurrent(event,now){
+ const range=eventRange(event);
+ const today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+ const base=new Date(event.date+'T12:00');
+ if(range.allDay)return coversDay(event,base,today);
+ const span=(stamp(range.endDate)-stamp(range.date))/86400000;
+ const time=now.getHours()*60+now.getMinutes();
+ const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const first=time<minutes(range.time)?1:0;
+ const last=span-(time>=minutes(range.endTime)?1:0);
+ if(first>last)return false;
+ const latest=new Date(today);
+ latest.setDate(latest.getDate()-first);
+ // Search for a recurrence in [today-last, today-first] using the day index logic.
+ return coversDay(event,base,latest,last-first);
+}
+return Object.freeze({isCurrent,dayKey,eventOccursOn,occursAtNoon,daysInMonth,eventRange,changeRange,rangeError,coversDay});
 })();
