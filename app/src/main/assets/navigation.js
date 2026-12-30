@@ -13,6 +13,7 @@ function closeModal(id){
  if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app');
 }
 window.addEventListener('popstate',async e=>{
+ if(dismissPicker()){pushNavigation();return}
  if(handleLayoutBack()){
   history.replaceState({shkafchik:navSnapshot()},'','#app');
   return;

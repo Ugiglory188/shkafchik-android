@@ -51,8 +51,8 @@ with sync_playwright() as pw:
       $('calendarNav').click();
       $('addCalendarEvent').click();
       $('eventTitle').value='Встреча';
-      $('eventDate').value='2096-02-29';
-      $('eventTime').value='17:35';
+      changeRange('date','2096-02-29');
+      changeRange('time','17:35');
       $('eventRepeat').value='weekly';
       $('saveEvent').click();
     }""")
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     assert probe.evaluate("openReminderEvent(schedule[0].id)")
     probe.wait_for_function("editingCalendarEvent===schedule[0].id")
     assert probe.evaluate("""$('eventTitle').value==='Встреча' &&
-        $('eventDate').value==='2096-02-29' && $('eventTime').value==='17:35'""")
+        draft.date==='2096-02-29' && draft.time==='17:35' && draft.endTime==='18:35'""")
     probe.on("dialog", lambda dialog: dialog.accept())
     probe.evaluate("$('deleteEvent').click()")
     probe.wait_for_function("schedule.length===0")

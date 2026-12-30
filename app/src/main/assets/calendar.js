@@ -29,12 +29,12 @@ function renderCalendar(){
   if(updated!==created)days.get(updated)?.notes.push(note);
  }
  for(const event of db.events){
-  if(!['daily','weekly','monthly','yearly'].includes(event.repeat)){
+  if(!event.endDate&&!['daily','weekly','monthly','yearly'].includes(event.repeat)){
    days.get(event.date)?.events.push(event);
    continue;
   }
   const base=new Date(event.date+'T12:00:00');
-  for(const day of days.values())if(occursAtNoon(event,base,day.noon))day.events.push(event);
+  for(const day of days.values())if(CalendarDates.coversDay(event,base,day.noon))day.events.push(event);
  }
  $('calendarDays').innerHTML=dates.map(d=>{
    const key=dayKey(d),dayNotes=days.get(key).notes;
@@ -54,7 +54,7 @@ function renderCalendar(){
  const matches=days.get(key).notes;
  const dayEvents=days.get(key).events.sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  $('calendarDayNotes').innerHTML=`<div class="calendar-day-title">${calendarSelected.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</div>`+
- (dayEvents.length?dayEvents.map(ev=>`<button class="calendar-event" data-calendar-event="${ev.id}"><i class="event-dot" style="--event-color:${ev.color==="none"?"transparent":(/^#[0-9a-f]{6}$/i.test(ev.color||"")?ev.color:"#D69B45")}"></i><span class="event-main"><strong>${esc(ev.title)}</strong><small>${esc(ev.time||'Весь день')}${ev.repeat&&ev.repeat!=='none'?' · '+({daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[ev.repeat]):''}</small></span></button>`).join(''):'')+
+ (dayEvents.length?dayEvents.map(ev=>`<button class="calendar-event" data-calendar-event="${ev.id}"><i class="event-dot" style="--event-color:${ev.color==="none"?"transparent":(/^#[0-9a-f]{6}$/i.test(ev.color||"")?ev.color:"#D69B45")}"></i><span class="event-main"><strong>${esc(ev.title)}</strong><small>${esc(ev.allDay?'Весь день':ev.time||'Весь день')}${ev.repeat&&ev.repeat!=='none'?' · '+({daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[ev.repeat]):''}</small></span></button>`).join(''):'')+
  (matches.length?matches.map(n=>`<button class="calendar-note" data-calendar-note="${n.id}"><span>📝 ${esc(n.title||'Без названия')}</span><small>${n.updatedAt&&dayKey(new Date(n.updatedAt))===key?'Изменена':'Создана'}</small></button>`).join(''):'')+
  (!dayEvents.length&&!matches.length?'<div class="empty">На эту дату заметок и событий нет</div>':'');
  $('calendarDayNotes').querySelectorAll('[data-calendar-note]').forEach(b=>b.onclick=()=>viewNote(b.dataset.calendarNote));
@@ -86,13 +86,13 @@ function openCalendarEventActions(id){
   document.body.appendChild(wrap);
   $('calendarEventCancelAction').onclick=()=>closeModal('calendarEventActions');
   $('calendarEventEditAction').onclick=()=>{const selected=calendarActionEventId;closeModal('calendarEventActions');editCalendarEvent(selected);};
-  $('calendarEventDeleteAction').onclick=()=>{
+  $('calendarEventDeleteAction').onclick=async()=>{
    const selected=calendarActionEventId;
    const item=(db.events||[]).find(x=>String(x.id)===String(selected));
    if(!item)return;
    if(!confirm('Удалить напоминание «'+(item.title||'Без названия')+'»?'))return;
-   db.events=db.events.filter(x=>String(x.id)!==String(selected));
-   save();closeModal('calendarEventActions');renderCalendar();toast('Напоминание удалено');
+   if(!await storeEvents(db.events.filter(x=>String(x.id)!==String(selected))))return;
+   closeModal('calendarEventActions');renderCalendar();toast('Напоминание удалено');
   };
   wrap.addEventListener('click',e=>{if(e.target===wrap)closeModal('calendarEventActions');});
  }
@@ -120,126 +120,155 @@ function currentClockValue(){
  const d=new Date();
  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
-let timeWheelValue={hour:0,minute:0};
-function buildTimeWheel(id,max,value){
- const el=$(id);
- const items=['<div class="time-wheel-spacer"></div>'];
- for(let i=0;i<max;i++){
-  const label=String(i).padStart(2,'0');
-  items.push(`<div class="time-wheel-option" data-wheel-value="${i}">${label}</div>`);
+const twoDigits=n=>String(n).padStart(2,'0');
+let activePicker=null;
+function dismissPicker(){
+ if(!activePicker)return false;
+ activePicker.classList.remove('open');
+ activePicker.setAttribute('aria-hidden','true');
+ activePicker=null;
+ return true;
+}
+function showPicker(kind,confirm){
+ dismissPicker();
+ const panel=$('event'+kind+'Wheel');
+ activePicker=panel;
+ panel.classList.add('open');
+ panel.setAttribute('aria-hidden','false');
+ panel.onclick=e=>{if(e.target===panel)dismissPicker()};
+ $('cancelEvent'+kind).onclick=dismissPicker;
+ $('confirmEvent'+kind).onclick=()=>{if(confirm()!==false)dismissPicker()};
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismissPicker()});
+
+function pickDate(value,apply){
+ const month=$('pickMonth'),year=$('pickYear'),grid=$('pickDays');
+ const names=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+ month.replaceChildren(...names.map((name,i)=>new Option(name,i+1)));
+ year.replaceChildren(...Array.from({length:323},(_,i)=>new Option(1900+i,1900+i)));
+ let day;
+ function draw(){
+  const y=+year.value,m=+month.value,count=daysInMonth(y,m);
+  day=Math.min(day,count);
+  grid.innerHTML='Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(s=>'<small>'+s+'</small>').join('');
+  for(let i=1;i<=count;i++){
+   const button=document.createElement('button');
+   button.textContent=i;
+   button.setAttribute('aria-pressed',String(day===i));
+   if(i===1)button.style.gridColumnStart=1+(new Date(y,m-1,1).getDay()+6)%7;
+   button.onclick=()=>{day=i;draw()};
+   grid.append(button);
+  }
  }
- items.push('<div class="time-wheel-spacer"></div>');
- el.innerHTML=items.join('');
- el.style.scrollSnapType='none';
- el.scrollTop=0;
- el.querySelectorAll('[data-wheel-value]').forEach(item=>item.onclick=()=>{
-  const target=Number(item.dataset.wheelValue)*44;
-  el.style.scrollSnapType='none';
-  el.scrollTo({top:target,behavior:'smooth'});
+ function select(date){
+  year.value=Math.max(1900,Math.min(2222,date.getFullYear()));
+  month.value=date.getMonth()+1;
+  day=date.getDate();
+  draw();
+ }
+ month.onchange=year.onchange=draw;
+ $('pickToday').onclick=()=>select(new Date());
+ $('pickTomorrow').onclick=()=>{const d=new Date();d.setDate(d.getDate()+1);select(d)};
+ select(new Date(value+'T12:00'));
+ showPicker('Date',()=>apply(year.value+'-'+twoDigits(month.value)+'-'+twoDigits(day)));
+}
+
+function timeColumn(id,input,max,initial){
+ const wheel=$(id);
+ const spacer='<div class="time-wheel-spacer"></div>';
+ wheel.innerHTML=spacer+Array.from({length:max},(_,i)=>
+  '<div class="time-wheel-option">'+twoDigits(i)+'</div>').join('')+spacer;
+ const options=wheel.querySelectorAll('.time-wheel-option');
+ const step=options[0].offsetHeight;
+ let selected,typed=false;
+ function highlight(n){
+  selected?.classList.remove('selected');
+  selected=options[n];
+  selected?.classList.add('selected');
+ }
+ function read(){
+  if(typed)return;
+  const n=Math.max(0,Math.min(max-1,Math.round(wheel.scrollTop/step)));
+  highlight(n);
+  input.value=twoDigits(n);
+ }
+ function move(n){
+  highlight(n);
+  wheel.scrollTop=n*step;
+ }
+ input.required=true;
+ input.pattern=max===24?'([01]?[0-9]|2[0-3])':'[0-5]?[0-9]';
+ input.onfocus=()=>input.select();
+ input.oninput=()=>{
+  typed=true;
+  if(input.validity.valid)move(+input.value);
+ };
+ wheel.onscroll=read;
+ wheel.onpointerdown=wheel.onwheel=()=>{typed=false;input.blur()};
+ options.forEach((option,i)=>option.onclick=()=>{
+  typed=true;
+  input.value=twoDigits(i);
+  highlight(i);
+  wheel.scrollTo({top:i*step,behavior:'smooth'});
  });
- el.onscroll=()=>updateTimeWheelSelection(id);
-}
-function updateTimeWheelSelection(id){
- const el=$(id);if(!el)return;
- const value=Math.max(0,Math.min(el.querySelectorAll('[data-wheel-value]').length-1,Math.round(el.scrollTop/44)));
- el.querySelectorAll('[data-wheel-value]').forEach(item=>item.classList.toggle('selected',Number(item.dataset.wheelValue)===value));
- if(id==='timeHourWheel')timeWheelValue.hour=value;else timeWheelValue.minute=value;
-}
-function openEventTimePicker(){
- const field=$('eventTime');
- const raw=(field&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(field.value||''))?field.value:currentClockValue();
- const parts=raw.split(':').map(Number);
- timeWheelValue={
-  hour:Number.isFinite(parts[0])?Math.max(0,Math.min(23,parts[0])):0,
-  minute:Number.isFinite(parts[1])?Math.max(0,Math.min(59,parts[1])):0
+ move(+initial);
+ read();
+ return ()=>{
+  read();
+  return input.reportValidity()?twoDigits(+input.value):null;
  };
- const overlay=$('eventTimeWheel');
- if(!overlay)return;
- buildTimeWheel('timeHourWheel',24,timeWheelValue.hour);
- buildTimeWheel('timeMinuteWheel',60,timeWheelValue.minute);
- overlay.classList.add('open');
- overlay.style.display='flex';
- overlay.setAttribute('aria-hidden','false');
- document.documentElement.classList.add('time-picker-open');
- document.body.classList.add('time-picker-open');
- // Wait for the overlay and wheel columns to be laid out before setting scroll positions.
- const placeWheels=()=>{
-  const h=$('timeHourWheel'),m=$('timeMinuteWheel');
-  if(!h||!m)return;
-  h.style.scrollSnapType='none';m.style.scrollSnapType='none';
-  h.scrollTop=timeWheelValue.hour*44;
-  m.scrollTop=timeWheelValue.minute*44;
-  requestAnimationFrame(()=>{
-   h.scrollTop=timeWheelValue.hour*44;
-   m.scrollTop=timeWheelValue.minute*44;
-   updateTimeWheelSelection('timeHourWheel');
-   updateTimeWheelSelection('timeMinuteWheel');
-   requestAnimationFrame(()=>{
-    h.style.scrollSnapType='y mandatory';
-    m.style.scrollSnapType='y mandatory';
-   });
-  });
- };
- requestAnimationFrame(()=>requestAnimationFrame(placeWheels));
 }
-function closeEventTimePicker(){
- const overlay=$('eventTimeWheel');
- if(!overlay)return;
- overlay.classList.remove('open');
- overlay.style.display='none';
- overlay.setAttribute('aria-hidden','true');
- document.body.classList.remove('time-picker-open');
- document.documentElement.classList.remove('time-picker-open');
+function pickTime(value,apply){
+ const [hour,minute]=value.split(':');
+ showPicker('Time',()=>{
+  const h=hours(),m=minutes();
+  if(!h||!m)return false;
+  apply(h+':'+m);
+ });
+ const hours=timeColumn('timeHourWheel',$('pickHour'),24,hour);
+ const minutes=timeColumn('timeMinuteWheel',$('pickMinute'),60,minute);
 }
-const cancelTimeButton=$('cancelEventTime');
-if(cancelTimeButton)cancelTimeButton.addEventListener('click',e=>{
- e.preventDefault();e.stopPropagation();closeEventTimePicker();
-});
-const confirmTimeButton=$('confirmEventTime');
-if(confirmTimeButton)confirmTimeButton.addEventListener('click',e=>{
- e.preventDefault();e.stopPropagation();
- const field=$('eventTime');
- if(field){
-  field.value=String(timeWheelValue.hour).padStart(2,'0')+':'+String(timeWheelValue.minute).padStart(2,'0');
-  field.dispatchEvent(new Event('input',{bubbles:true}));
-  field.dispatchEvent(new Event('change',{bubbles:true}));
+
+let draft;
+const endpoints=[['date','time','Начало'],['endDate','endTime','Окончание']];
+for(const [date,time,label] of endpoints){
+ const row=document.createElement('div');
+ row.className='row';
+ row.innerHTML='<div class="field"><label>'+label+'</label><input readonly role="button"></div>'+
+  '<div class="field"><label>Время</label><input readonly role="button"></div>';
+ const [d,t]=row.querySelectorAll('input');
+ d.id=date;t.id=time;
+ d.setAttribute('aria-label',label+' · дата');
+ t.setAttribute('aria-label',label+' · время');
+ d.onclick=()=>pickDate(draft[date],v=>changeRange(date,v));
+ t.onclick=()=>pickTime(draft[time],v=>changeRange(time,v));
+ $('eventRange').append(row);
+}
+function displayRange(){
+ $('allDay').checked=draft.allDay;
+ $('allDayHint').hidden=!draft.allDay;
+ for(const [date,time] of endpoints){
+  $(date).value=draft[date].split('-').reverse().join('.');
+  $(time).value=draft[time];
+  $(time).parentElement.hidden=draft.allDay;
  }
- closeEventTimePicker();
-});
-const timeWheelOverlay=$('eventTimeWheel');
-if(timeWheelOverlay)timeWheelOverlay.addEventListener('click',e=>{
- if(e.target===timeWheelOverlay)closeEventTimePicker();
-});
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape' && $('eventTimeWheel')?.classList.contains('open'))closeEventTimePicker();
-});
-
-
-const dateWheelState={day:1,month:1,year:new Date().getFullYear()};
-const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-function buildDateWheel(id,values,selected,fmt){const el=$(id);el.innerHTML='<div class="date-spacer"></div>'+values.map(v=>`<div class="date-option" data-value="${v}">${fmt?fmt(v):v}</div>`).join('')+'<div class="date-spacer"></div>';el.querySelectorAll('[data-value]').forEach(o=>o.onclick=()=>el.scrollTo({top:(Number(o.dataset.value)-values[0])*44,behavior:'smooth'}));const target=Math.max(0,(selected-values[0])*44);el.style.scrollSnapType='none';el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;requestAnimationFrame(()=>{el.scrollTop=target;el.style.scrollSnapType='y mandatory';updateDateWheel(id);});});updateDateWheel(id);el.onscroll=()=>updateDateWheel(id)}
-function updateDateWheel(id){const el=$(id),opts=[...el.querySelectorAll('[data-value]')];if(!opts.length)return;const i=Math.max(0,Math.min(opts.length-1,Math.round(el.scrollTop/44)));opts.forEach((o,n)=>o.classList.toggle('selected',i===n));const v=Number(opts[i].dataset.value);if(id==='dateDayWheel')dateWheelState.day=v;if(id==='dateMonthWheel')dateWheelState.month=v;if(id==='dateYearWheel')dateWheelState.year=v}
-function refreshDateWheel(){dateWheelState.day=Math.min(dateWheelState.day,daysInMonth(dateWheelState.year,dateWheelState.month));buildDateWheel('dateDayWheel',Array.from({length:daysInMonth(dateWheelState.year,dateWheelState.month)},(_,i)=>i+1),dateWheelState.day,v=>String(v).padStart(2,'0'));buildDateWheel('dateMonthWheel',Array.from({length:12},(_,i)=>i+1),dateWheelState.month,v=>monthNames[v-1]);const y=dateWheelState.year;buildDateWheel('dateYearWheel',Array.from({length:323},(_,i)=>1900+i),y,v=>String(v))}
-function openEventDatePicker(){const now=new Date(),raw=$('eventDate').value||dayKey(now),p=raw.split('-').map(Number);dateWheelState.year=(p.length===3&&p[0]>=1900&&p[0]<=2222)?p[0]:now.getFullYear();dateWheelState.month=(p.length===3&&p[1]>=1&&p[1]<=12)?p[1]:now.getMonth()+1;dateWheelState.day=(p.length===3&&p[2]>=1&&p[2]<=31)?p[2]:now.getDate();refreshDateWheel();const overlay=$('eventDateWheel');overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');requestAnimationFrame(()=>requestAnimationFrame(()=>{[['dateDayWheel',dateWheelState.day-1],['dateMonthWheel',dateWheelState.month-1],['dateYearWheel',dateWheelState.year-1900]].forEach(([id,index])=>{const el=$(id);if(el){el.style.scrollSnapType='none';el.scrollTop=index*44;requestAnimationFrame(()=>{el.scrollTop=index*44;el.style.scrollSnapType='y mandatory';updateDateWheel(id);});}});}));}
-function closeEventDatePicker(){$('eventDateWheel').classList.remove('open');$('eventDateWheel').setAttribute('aria-hidden','true')}
-$('cancelEventDate').onclick=closeEventDatePicker;
-$('confirmEventDate').onclick=()=>{dateWheelState.day=Math.min(dateWheelState.day,daysInMonth(dateWheelState.year,dateWheelState.month));const iso=dateWheelState.year+'-'+String(dateWheelState.month).padStart(2,'0')+'-'+String(dateWheelState.day).padStart(2,'0');$('eventDate').value=iso;$('eventDateDisplay').value=String(dateWheelState.day).padStart(2,'0')+'.'+String(dateWheelState.month).padStart(2,'0')+'.'+dateWheelState.year;closeEventDatePicker()};
-$('eventDateWheel').addEventListener('click',e=>{if(e.target===$('eventDateWheel'))closeEventDatePicker()});
-$('dateMonthWheel').addEventListener('touchend',()=>setTimeout(()=>{const max=daysInMonth(dateWheelState.year,dateWheelState.month);if(dateWheelState.day>max){dateWheelState.day=max;buildDateWheel('dateDayWheel',Array.from({length:max},(_,i)=>i+1),max,v=>String(v).padStart(2,'0'))}},100),{passive:true});
+ const error=CalendarDates.rangeError(draft);
+ $('rangeError').textContent=error;
+ $('saveEvent').disabled=!!error;
+}
+function changeRange(key,value){
+ draft=CalendarDates.changeRange(draft,key,value);
+ displayRange();
+}
+$('allDay').onchange=e=>changeRange('allDay',e.target.checked);
 $('eventCustomColorBtn').onclick=()=>openCustomColorPicker('event',selectedEventColor);
 
 function editCalendarEvent(id){
  const ev=id?db.events.find(x=>x.id===id):null;editingCalendarEvent=id||null;
  $('eventModalTitle').textContent=ev?'Изменить событие':'Новое событие';
  $('eventTitle').value=ev?.title||'';
- const nowForNewEvent=new Date();
- const initialEventDate=ev?.date||dayKey(nowForNewEvent);
- $('eventDate').value=initialEventDate;
- const initialDateParts=initialEventDate.split('-').map(Number);
- $('eventDateDisplay').value=initialDateParts.length===3
-  ?String(initialDateParts[2]).padStart(2,'0')+'.'+String(initialDateParts[1]).padStart(2,'0')+'.'+initialDateParts[0]
-  :'';
- $('eventTime').value=ev?.time||currentClockValue();
+ draft=CalendarDates.eventRange(ev,dayKey(calendarSelected),currentClockValue());
+ displayRange();
  $('eventDescription').value=ev?.description||'';
  $('eventRepeat').value=ev?.repeat||'none';
  $('eventReminder').value=String(ev?.reminder??0);
@@ -284,20 +313,37 @@ $('confirmCalendarNoteFolder').onclick=()=>{
 };
 $('addCalendarEvent').onclick=()=>editCalendarEvent(null);
 $('cancelEvent').onclick=()=>closeModal('eventModal');
-$('saveEvent').onclick=()=>{
- const title=$('eventTitle').value.trim(),date=$('eventDate').value;
- if(!title){toast('Введи название события');$('eventTitle').focus();return}
- if(!date){toast('Выбери дату события');return}
- const data={title,date,time:$('eventTime').value,description:$('eventDescription').value.trim(),repeat:$('eventRepeat').value,reminder:Number($('eventReminder').value),color:selectedEventColor};
- if(editingCalendarEvent){const ev=db.events.find(x=>x.id===editingCalendarEvent);if(ev)Object.assign(ev,data)}
- else db.events.push({id:uid(),...data,createdAt:Date.now()});
- save();scanCalendarReminders();const [yy,mm,dd]=date.split('-').map(Number);calendarSelected=new Date(yy,mm-1,dd);calendarCursor=new Date(yy,mm-1,1);
- closeModal('eventModal');renderCalendar();toast('Событие сохранено');
-};
-$('deleteEvent').onclick=()=>{
- if(!editingCalendarEvent||!confirm('Удалить это событие?'))return;
- db.events=db.events.filter(x=>x.id!==editingCalendarEvent);save();closeModal('eventModal');renderCalendar();toast('Событие удалено');
-};
 $('calendarPrev').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
 $('calendarNext').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
 $('calendarNav').onclick=()=>{setBottomTab('calendar');renderCalendar();pushNavigation()};
+
+async function storeEvents(events){
+ if(document.body.inert)return false;
+ document.body.inert=true;
+ try{
+  if(!await saveDatabase({...db,events}))return false;
+  db.events=events;
+  scanCalendarReminders();
+  return true;
+ }finally{document.body.inert=false}
+}
+$('saveEvent').onclick=async()=>{
+ const title=$('eventTitle').value.trim();
+ if(!title){toast('Введи название события');$('eventTitle').focus();return}
+ if(CalendarDates.rangeError(draft))return;
+ const data={...draft,title,description:$('eventDescription').value.trim(),
+  repeat:$('eventRepeat').value,reminder:Number($('eventReminder').value),color:selectedEventColor};
+ const events=editingCalendarEvent
+  ?db.events.map(e=>e.id===editingCalendarEvent?{...e,...data}:e)
+  :[...db.events,{id:uid(),...data,createdAt:Date.now()}];
+ if(!await storeEvents(events))return;
+ const [yy,mm,dd]=data.date.split('-').map(Number);
+ calendarSelected=new Date(yy,mm-1,dd);
+ calendarCursor=new Date(yy,mm-1,1);
+ closeModal('eventModal');renderCalendar();toast('Событие сохранено');
+};
+$('deleteEvent').onclick=async()=>{
+ if(!editingCalendarEvent||!confirm('Удалить это событие?'))return;
+ if(!await storeEvents(db.events.filter(e=>e.id!==editingCalendarEvent)))return;
+ closeModal('eventModal');renderCalendar();toast('Событие удалено');
+};

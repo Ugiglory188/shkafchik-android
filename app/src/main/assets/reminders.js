@@ -45,7 +45,7 @@ $('testNotificationBtn').onclick=()=>{
  $('notificationStatus').textContent=ok?'Запрос отправлен Android. Подожди несколько секунд.':'Android API не найден. Открой APK, собранный конструктором с включёнными уведомлениями.';
 };
 function scanCalendarReminders(){
- if(restoring||!storageReady)return;
+ if(restoring||!storageReady||typeof window.AndroidAPI?.syncReminders==='function')return;
  if(!Array.isArray(db.events)||!db.events.length)return;
  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const sent=Array.isArray(db.notificationSent)?db.notificationSent:[];
@@ -55,14 +55,15 @@ function scanCalendarReminders(){
   const keyDate=dayKey(day);
   for(const ev of db.events){
    if(!eventOccursOn(ev,day))continue;
-   const parts=(ev.time||'09:00').split(':').map(Number);
+   const time=ev.allDay?'09:00':ev.time||'09:00';
+   const parts=time.split(':').map(Number);
    const eventAt=new Date(day.getFullYear(),day.getMonth(),day.getDate(),parts[0]||0,parts[1]||0);
    const remindAt=new Date(eventAt.getTime()-(Number(ev.reminder)||0)*60000);
-   const dedupe=String(ev.id)+'|'+keyDate;
+   const dedupe=String(ev.id)+'|'+keyDate+'|'+remindAt.getTime();
    if(sent.includes(dedupe))continue;
    // Send only near the reminder moment; do not fire stale reminders after an event.
    if(now>=remindAt && now<=new Date(eventAt.getTime()+5*60000)){
-    const message=[ev.description||'', 'Время: '+(ev.time||'09:00')].filter(Boolean).join('\n');
+    const message=[ev.description||'', ev.allDay?'Весь день':'Время: '+time].filter(Boolean).join('\n');
     if(showNativeNotification(ev.title||'Напоминание',message,ev.id)){
      sent.push(dedupe);changed=true;
     }

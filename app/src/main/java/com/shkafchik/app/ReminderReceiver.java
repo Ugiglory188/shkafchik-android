@@ -93,6 +93,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     private static String message(JSONObject ev) {
         String desc = ev.optString("description", "");
+        if (ev.optBoolean("allDay")) return (desc.isEmpty() ? "" : desc + " · ") + "Весь день";
         String time = ev.optString("time", "09:00");
         return (desc.isEmpty() ? "" : desc + " · ") + "Время: " + time;
     }
@@ -105,7 +106,8 @@ public class ReminderReceiver extends BroadcastReceiver {
             Calendar base = Calendar.getInstance();
             base.set(Integer.parseInt(d[0]), Integer.parseInt(d[1])-1, Integer.parseInt(d[2]), 12, 0, 0);
             base.set(Calendar.MILLISECOND, 0);
-            String[] t = ev.optString("time", "09:00").split(":");
+            String time = ev.optString("time", "09:00");
+            String[] t = (ev.optBoolean("allDay") || time.isEmpty() ? "09:00" : time).split(":");
             int hour = Integer.parseInt(t[0]), minute = Integer.parseInt(t[1]);
             long lead = Math.multiplyExact(Math.max(0L, ev.optLong("reminder", 0)), 60000L);
             String repeat = ev.optString("repeat", "none");
