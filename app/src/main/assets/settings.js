@@ -97,6 +97,12 @@ function updateNoteColorPreview(){
 }
 let sharedColorTarget='note',paletteDraft=null,workspaceColor=null;
 function commitWorkspaceColor(value){
+ if(sharedColorTarget==='event'){
+  eventPalette=paletteDraft;
+  setEventColor(value);
+  closeModal('noteColorModal');
+  return;
+ }
  if(sharedColorTarget==='folder'){
   folderPaletteDraft=paletteDraft;selectedColor=value;renderPalette();
  }else{
@@ -145,14 +151,14 @@ function renderNoteColorPalette(){
 }
 function openNoteColorPicker(target='note',initial=null){
  sharedColorTarget=target;
- paletteDraft=target==='folder'?[...folderPaletteDraft]:target==='workspaceNote'?[...(db.noteColors||[])]:null;
+ paletteDraft=target==='event'?[...eventPalette]:target==='folder'?[...folderPaletteDraft]:target==='workspaceNote'?[...(db.noteColors||[])]:null;
  workspaceColor=initial||(target==='folder'?selectedColor:'#B7DDBB');
  $('noteColorModal').classList.toggle('workspace',!!paletteDraft);
  $('applyNoteColor').textContent=paletteDraft?'Готово':'Применить';
  const current=initial||getSharedColor();
  const v=hexToHsl(current);
- $('noteColorModal').querySelector('h3').textContent=target==='folder'?'Цвет папки':target==='event'?'Цвет напоминания':'Цвет заметки';
- $('clearNoteColor').textContent=target==='event'?'Без отметки':'Без цвета';
+ $('noteColorModal').querySelector('h3').textContent=target==='folder'?'Цвет папки':target==='event'?'Цвет события':'Цвет заметки';
+ $('clearNoteColor').textContent='Без цвета';
  $('noteHue').value=v.h;$('noteSaturation').value=v.s;$('noteLightness').value=Math.max(15,Math.min(92,v.l));
  updateNoteColorPreview();if(paletteDraft)workspaceColor=current;renderNoteColorPalette();openModal('noteColorModal');
 }
@@ -164,7 +170,7 @@ $('addNoteColor').onclick=()=>{
  setSharedColor(c);renderNoteColorPalette();updateNoteColorPreview();toast('Цвет добавлен в выбранные');
 };
 $('clearNoteColor').onclick=()=>{
- if(paletteDraft)return commitWorkspaceColor(sharedColorTarget==='folder'?colors[2]:'');
+ if(paletteDraft)return commitWorkspaceColor(sharedColorTarget==='event'?'none':sharedColorTarget==='folder'?colors[2]:'');
  if(sharedColorTarget==='event')setSharedColor('none');
  else if(sharedColorTarget==='folder')setSharedColor(colors[2]);
  else setSharedColor('');

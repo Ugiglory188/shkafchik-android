@@ -2,6 +2,7 @@ let editorAttachments=[];
 let selectedEditorImage=null;
 let autoSaveTimer=null,editorDirty=false,editorRevision=0,editorFlush=null,pendingFiles=0;
 function handleEditorBack(){
+ if(handleEventBack())return true;
  if(!$('noteModal').classList.contains('show'))return false;
  // Let the usual history handler dismiss nested controls first.
  if(document.querySelector('.modal-wrap.show:not(#noteModal)'))return false;
@@ -10,6 +11,7 @@ function handleEditorBack(){
  return true;
 }
 function requestClose(id){
+ if(id==='eventModal')return handleEventBack();
  if(id!=='noteModal')return closeModal(id);
  return finishNote(false);
 }

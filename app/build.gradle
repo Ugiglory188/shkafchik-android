@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android { namespace 'com.shkafchik.app'; compileSdk 35
  defaultConfig {
     testInstrumentationRunner 'com.shkafchik.app.test.UpgradeRunner'
-    applicationId 'com.shkafchik.app'; minSdk 26; targetSdk 35; versionCode 83; versionName '0.2.83' }
+    applicationId 'com.shkafchik.app'; minSdk 26; targetSdk 35; versionCode 84; versionName '0.2.84' }
  signingConfigs {
   release {
    def ks = System.getenv('KEYSTORE_PATH')

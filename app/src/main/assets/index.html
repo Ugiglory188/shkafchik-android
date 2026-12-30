@@ -66,14 +66,21 @@
  <div id="calendarNoteFolderList" class="move-destination-list" role="listbox" aria-label="Папки для заметки"></div>
  <div class="actions"><button class="secondary" id="cancelCalendarNoteFolder">Отмена</button><button class="primary" id="confirmCalendarNoteFolder">Продолжить</button></div>
 </div></div>
-<div class="modal-wrap" id="eventModal"><div class="modal">
- <h3 id="eventModalTitle">Новое событие</h3>
- <div class="field"><label for="eventTitle">Название события</label><input id="eventTitle" maxlength="90" placeholder="Например, позвонить папе"></div>
- <label><input type="checkbox" id="allDay"> Весь день</label> <small id="allDayHint" hidden>Напоминание от 09:00</small>
- <div id="eventRange"></div>
- <small id="rangeError" role="alert"></small>
- <div class="field"><label for="eventDescription">Описание</label><textarea id="eventDescription" placeholder="Подробности события..." rows="3"></textarea></div>
- <div class="field"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
+<div class="modal-wrap" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
+ <div class="event-top">
+  <button id="cancelEvent" aria-label="Назад"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <span id="eventModalTitle">Новое событие</span>
+  <button id="saveEvent">Сохранить</button>
+ </div>
+ <div id="eventScroll">
+  <div class="manuscript">
+   <textarea id="eventTitle" rows="1" maxlength="90" aria-label="Название события" placeholder="Название события"></textarea>
+   <textarea id="eventDescription" rows="3" aria-label="Описание" placeholder="Добавить описание"></textarea>
+   <label class="event-setting">Весь день <small id="allDayHint" hidden>От 09:00</small><input type="checkbox" id="allDay"></label>
+   <div id="eventRange"></div>
+   <small id="rangeError" role="alert"></small>
+ <div class="event-setting"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
+ <div class="event-setting"><label for="eventReminder">Напомнить</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
  <div class="field"><label>Цвет события</label><div class="event-color-picker" id="eventColorPicker">
   <button type="button" class="event-color-swatch" data-event-color="#D69B45" aria-label="Оранжевый" style="--swatch:#D69B45"></button>
   <button type="button" class="event-color-swatch" data-event-color="#4D9A78" aria-label="Зелёный" style="--swatch:#4D9A78"></button>
@@ -83,13 +90,12 @@
   <button type="button" class="event-color-swatch" data-event-color="#D66B55" aria-label="Красный" style="--swatch:#D66B55"></button>
   <button type="button" class="event-color-swatch" data-event-color="#54AFA5" aria-label="Бирюзовый" style="--swatch:#54AFA5"></button>
   <button type="button" class="event-color-swatch" data-event-color="#82909E" aria-label="Серый" style="--swatch:#82909E"></button>
-  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без отметки" title="Не показывать точку">×</button>
- <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div><small class="event-color-hint">«Без отметки» — событие останется в календаре, но точка не будет показана.</small></div>
- <div class="field"><label for="eventReminder">Напомнить заранее</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
- <div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button class="secondary" id="cancelEvent">Отмена</button><button class="primary" id="saveEvent">Сохранить</button></div>
- <button class="secondary" id="deleteEvent" style="display:none;width:100%;margin-top:10px;color:#a45d5d">Удалить событие</button>
- <div class="event-notice">Напоминания отправляются через Android, пока «Шкафчик» открыт или работает в фоне. Если Android полностью остановит приложение, напоминание может не прийти.</div>
-</div></div>
+  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без цвета" title="Не показывать точку">Без цвета</button>
+ <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋ Свой цвет</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div></div>
+   <button id="deleteEvent">Удалить событие</button>
+  </div>
+ </div>
+</div>
 <div class="modal-wrap workspace" id="settingsModal"><div class="modal">
  <h3>Настройки</h3>
  <div class="settings-section language-section">
@@ -314,7 +320,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.83';
+ let version='0.2.84';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');

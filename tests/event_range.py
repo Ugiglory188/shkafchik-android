@@ -56,6 +56,7 @@ with sync_playwright() as pw:
     js("editCalendarEvent(db.events[0].id)")
     js("changeRange('date','2096-03-02')")
     assert page.is_disabled('#saveEvent')
+    page.once('dialog', lambda d: d.accept())
     click('#cancelEvent')
     js("editCalendarEvent(db.events[0].id)")
     assert js("draft.date==='2096-02-29'")
@@ -71,3 +72,46 @@ with sync_playwright() as pw:
     page.wait_for_function("db.events[0].allDay")
     assert not errors, errors
     print("PASS date/time controls, recurrence, overnight, backup, cancel, write failure, all day")
+
+    # Full-screen event editor, shared theme and nested Back handling.
+    click('#calendarNav')
+    js("localStorage.paperTheme='dark'; editCalendarEvent(db.events[0].id)")
+    page.set_viewport_size({"width": 320, "height": 640})
+    assert js("""()=>{
+      const editor=$('eventModal'),scroll=$('eventScroll');
+      return getComputedStyle(editor).colorScheme==='dark' &&
+       editor.offsetHeight===innerHeight && scroll.scrollWidth===scroll.clientWidth;
+    }""")
+    page.fill('#eventDescription', 'Первый абзац.\nВторой абзац.')
+    page.fill('#eventTitle', 'Длинное название для проверки переноса строки')
+    assert js("$('eventTitle').scrollHeight <= $('eventTitle').clientHeight+1")
+    click('[data-event-color=none]')
+    click('#eventCustomColorBtn')
+    click('#addNoteColor')
+    js("handleEditorBack()")
+    assert js("!eventPalette.length && selectedEventColor==='none'")
+    click('#eventCustomColorBtn')
+    click('#addNoteColor')
+    click('#applyNoteColor')
+    assert js("eventPalette.length===1 && !db.eventColors.length")
+    page.once('dialog', lambda d: d.dismiss())
+    js("handleEditorBack()")
+    assert page.is_visible('#eventModal')
+    page.once('dialog', lambda d: d.dismiss())
+    js("history.back()")
+    page.wait_for_function("history.state.shkafchik.modal.includes('eventModal')")
+    assert page.is_visible('#eventModal')
+    page.select_option('#eventReminder', '30')
+    click('#saveEvent')
+    page.wait_for_function("db.events[0].reminder===30")
+    page.reload()
+    page.wait_for_function("storageReady")
+    js("localStorage.paperTheme='light'; editCalendarEvent(db.events[0].id)")
+    assert js("""getComputedStyle($('eventModal')).colorScheme==='light' &&
+      db.eventColors[0]===selectedEventColor && $('eventRepeat').value==='weekly' &&
+      $('eventReminder').value==='30' && $('allDay').checked""")
+    assert page.input_value('#eventDescription') == 'Первый абзац.\nВторой абзац.'
+    js("handleEditorBack()")
+    assert not page.is_visible('#eventModal')
+    assert not errors, errors
+    print("PASS full-screen, theme, back, palette, edit and restart")

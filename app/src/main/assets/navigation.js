@@ -14,6 +14,10 @@ function closeModal(id){
 }
 window.addEventListener('popstate',async e=>{
  if(dismissPicker()){pushNavigation();return}
+ if(handleEventBack()){
+  if($('eventModal').classList.contains('show')&&!(e.state?.shkafchik?.modal||[]).includes('eventModal'))pushNavigation();
+  return;
+ }
  if(handleLayoutBack()){
   history.replaceState({shkafchik:navSnapshot()},'','#app');
   return;
