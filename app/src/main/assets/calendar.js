@@ -65,6 +65,7 @@ const calendarNoteBatch=40;
 function calendarNotesMarkup(matches,key){
  return matches.slice(0,calendarNoteBatch).map(n=>`<button class="calendar-note" data-calendar-note="${n.id}"><span><i class="calendar-marker-note"></i> ${esc(n.title||'Без названия')}</span><small>${n.calendarDates?.includes(key)?'Привязана':'Создана'}</small></button>`).join('');
 }
+let selectedDayData;
 function renderCalendar(){
  const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth();
  $('calendarMonth').textContent=calendarCursor.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
@@ -87,7 +88,7 @@ function renderCalendar(){
   }
  }
  for(const event of db.events){
-  if(!event.endDate&&!['daily','weekly','monthly','yearly'].includes(event.repeat)){
+  if((!event.endDate||event.date===event.endDate)&&!['daily','weekly','monthly','yearly'].includes(event.repeat)){
    days.get(event.date)?.events.push(event);
    continue;
   }
@@ -108,7 +109,8 @@ function renderCalendar(){
   requestCalendarDay();
   $('dayNotes').scrollIntoView({block:'start'});
  };
- if(isDayOpen())renderDayPage(dayEvents,matches,paths);
+ selectedDayData={key,events:dayEvents,notes:matches,paths};
+ if(isDayOpen())renderDayPage();
  $('calendarDayNotes').querySelectorAll('[data-calendar-note]').forEach(b=>b.onclick=()=>viewNote(b.dataset.calendarNote));
  $('calendarDayNotes').querySelectorAll('[data-calendar-event]').forEach(b=>{
   let pressTimer=null,didLongPress=false,pressX=0,pressY=0;
@@ -210,6 +212,7 @@ function showPicker(kind,confirm){
  dismissPicker();
  const panel=$('event'+kind+'Wheel');
  activePicker=panel;
+ panel.classList.toggle('dark',$('eventModal').classList.contains('dark'));
  panel.classList.add('open');
  panel.setAttribute('aria-hidden','false');
  panel.onclick=e=>{if(e.target===panel)dismissPicker()};
@@ -259,6 +262,7 @@ function timeColumn(id,input,max,initial){
  const step=options[0].offsetHeight;
  let selected,typed=false;
  function highlight(n){
+  if(selected===options[n])return;
   selected?.classList.remove('selected');
   selected=options[n];
   selected?.classList.add('selected');
@@ -267,7 +271,7 @@ function timeColumn(id,input,max,initial){
   if(typed)return;
   const n=Math.max(0,Math.min(max-1,Math.round(wheel.scrollTop/step)));
   highlight(n);
-  input.value=twoDigits(n);
+  if(input.value!==twoDigits(n))input.value=twoDigits(n);
  }
  function move(n){
   highlight(n);
@@ -286,7 +290,7 @@ function timeColumn(id,input,max,initial){
   typed=true;
   input.value=twoDigits(i);
   highlight(i);
-  wheel.scrollTo({top:i*step,behavior:'smooth'});
+  wheel.scrollTo({top:i*step,behavior:workspaceMotion.enabled()?'smooth':'auto'});
  });
  move(+initial);
  read();
@@ -441,6 +445,7 @@ function isDayOpen(){return $('dayPage').classList.contains('visible')}
 function closeCalendarDay(){
  if(!isDayOpen()||document.querySelector('.modal-wrap.show'))return false;
  clearTimeout(dayTimer);
+ workspaceMotion.day(true);
  $('dayPage').classList.remove('visible');
  document.body.classList.remove('day-open');
  history.replaceState({shkafchik:navSnapshot()},'','#app');
@@ -451,7 +456,10 @@ $('calendarScreen').addEventListener('calendar:open-day',()=>{
  if(isDayOpen())return;
  document.body.classList.add('day-open');
  $('dayPage').classList.add('visible');
- selectCalendarDate(calendarSelected);
+ if($('calendarDays').querySelector('[aria-pressed=true]')&&selectedDayData?.key===dayKey(calendarSelected)){
+  renderDayPage();
+ }else selectCalendarDate(calendarSelected);
+ workspaceMotion.day(false);
  pushNavigation();
  $('dayBack').focus({preventScroll:true});
 });
@@ -480,15 +488,40 @@ $('dayScroll').addEventListener('touchend',e=>{
  }
 },{passive:false});
 $('dayScroll').addEventListener('touchcancel',()=>{dayTouch=null});
+let heroHeight=1;
+new ResizeObserver(([entry])=>{
+ heroHeight=entry.contentRect.height||1;
+ collapseDay();
+}).observe($('dayHero'));
 function collapseDay(){
- const progress=Math.min(1,Math.max(0,$('dayScroll').scrollTop/($('dayHero').offsetHeight||1)));
+ const progress=Math.min(1,Math.max(0,$('dayScroll').scrollTop/heroHeight));
  $('dayHeading').style.transform='scale('+(1-.42*progress)+')';
  $('dayHero').style.opacity=1-progress;
  $('dayCompact').style.opacity=Math.max(0,2*progress-1);
 }
 $('dayScroll').onscroll=collapseDay;
 
-function renderDayPage(events,notes,paths){
+function renderDayPage(){
+ const {events,notes,paths,key}=selectedDayData;
+ // Each calendar render replaces selectedDayData, even for note-only changes.
+ // A return to the same selection can reuse the previous cards and scroll position.
+ if(!selectedDayData.rendered){
+  buildDayCards(events,notes,paths);
+  selectedDayData.rendered=true;
+ }
+ clearTimeout(dayTimer);
+ function tick(){
+  const now=new Date();
+  const today=dayKey(now)===key;
+  $('dayCards').querySelectorAll('b').forEach((badge,i)=>{
+   const hidden=!today||!CalendarDates.isCurrent(events[i],now);
+   if(badge.hidden!==hidden)badge.hidden=hidden;
+  });
+  dayTimer=setTimeout(tick,60000-now.getTime()%60000);
+ }
+ tick();
+}
+function buildDayCards(events,notes,paths){
  const date=calendarSelected,key=dayKey(date),scroll=$('dayScroll');
  if(scroll.dataset.date!==key)scroll.scrollTop=0;
  scroll.dataset.date=key;
@@ -509,16 +542,6 @@ function renderDayPage(events,notes,paths){
  }));
  renderDayNotes(notes,key,paths);
  collapseDay();
- clearTimeout(dayTimer);
- function tick(){
-  const now=new Date();
-  const today=dayKey(now)===key;
-  $('dayCards').querySelectorAll('b').forEach((badge,i)=>{
-   badge.hidden=!today||!CalendarDates.isCurrent(events[i],now);
-  });
-  dayTimer=setTimeout(tick,60000-now.getTime()%60000);
- }
- tick();
 }
 document.addEventListener('visibilitychange',()=>{
  if(isDayOpen()&&!document.hidden)renderCalendar();

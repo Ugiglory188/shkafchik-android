@@ -316,8 +316,8 @@
 <div class="toast" id="toast"></div>
 
 
-<div class="time-wheel-overlay" id="eventTimeWheel" aria-hidden="true" >
- <div class="time-wheel-card">
+<div class="picker-overlay" id="eventTimeWheel" aria-hidden="true" >
+ <div class="picker-card">
   <div class="time-wheel-heading">Время события</div>
   <div class="date-tools"><input inputmode="numeric" maxlength="2" id="pickHour" aria-label="Часы"> : <input inputmode="numeric" maxlength="2" id="pickMinute" aria-label="Минуты"></div>
   <div class="time-wheel-columns">
@@ -325,7 +325,7 @@
    <div class="time-wheel-separator">:</div>
    <div class="time-wheel-column" id="timeMinuteWheel" aria-label="Минуты"></div>
   </div>
-  <div class="time-wheel-actions">
+  <div class="picker-actions">
    <button type="button" class="secondary" id="cancelEventTime">Отмена</button>
    <button type="button" class="primary" id="confirmEventTime">Готово</button>
   </div>
@@ -359,7 +359,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.87';
+ let version='0.2.88';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');

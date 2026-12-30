@@ -12,6 +12,7 @@ const workspaceMotion=(()=>{
   if(!current)return;
   for(const animation of current.animations)animation.cancel();
   for(const layer of current.layers)layer.remove();
+  if(current.day)$('dayPage').classList.remove('day-returning');
   home.classList.remove('revealing');
   document.body.classList.remove('photo-in-flight');
   $('noteModal').classList.remove('returning');
@@ -149,6 +150,45 @@ const workspaceMotion=(()=>{
    reveal(sheet,from,closing);
   });
  }
+ // Animate the live sheet. The cover carries only the cell's tints, never the day list.
+ function day(closing){
+  const page=$('dayPage');
+  if(current?.day && current.closing!==closing && enabled()){
+   current.closing=closing;
+   page.classList.toggle('day-returning',closing);
+   if(!current.animations[0].currentTime){stop();return}
+   for(const animation of current.animations)animation.reverse();
+   return;
+  }
+  const run=begin();
+  if(!run)return;
+  run.day=true;
+  run.closing=closing;
+  page.classList.toggle('day-returning',closing);
+  const cell=$('calendarDays').querySelector('[aria-pressed=true]');
+  const r=cell?.getBoundingClientRect(),box=page.getBoundingClientRect();
+  const anchored=r&&visible(r)&&r.top<$('calendarScreen').getBoundingClientRect().bottom;
+  const timing={duration:240,direction:closing?'reverse':'normal',fill:'both',easing:'cubic-bezier(.4,0,.2,1)'};
+  const frames=anchored?[
+   {transform:'translate('+(r.left-box.left)+'px,'+(r.top-box.top)+'px) scale('+r.width/box.width+','+r.height/box.height+')',opacity:0},
+   {opacity:1,offset:.12},
+   {transform:'none',opacity:1}
+  ]:[{opacity:0},{opacity:1}];
+  const flight=page.animate(frames,timing);
+  run.animations.push(flight);
+  if(anchored){
+   const cover=layer(document.createElement('div'));
+   cover.className='day-cover';
+   cover.append(cell.querySelector('.calendar-fill').cloneNode(true));
+   page.append(cover);
+   run.animations.push(cover.animate([{opacity:1},{opacity:1,offset:.15},{opacity:0,offset:.85},{opacity:0}],timing));
+  }
+  // Prevent another tap from activating a card underneath the moving sheet.
+  const guard=layer(document.createElement('div'));
+  guard.inert=false;
+  guard.className='day-motion-guard';
+  flight.onfinish=()=>{if(current===run)stop()};
+ }
  function syncPlus(){
   const open=$('createChoiceModal').classList.contains('show');
   $('fab').setAttribute('aria-expanded',String(open));
@@ -167,5 +207,5 @@ const workspaceMotion=(()=>{
   }
  },true);
  refresh();
- return {folder,paper,stop};
+ return {folder,paper,day,stop,enabled};
 })();
