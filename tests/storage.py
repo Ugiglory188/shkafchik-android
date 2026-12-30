@@ -403,11 +403,12 @@ with sync_playwright() as pw:
         db.notes=Array.from({length:notes},(_,i)=>({id:'n'+i,title:'N',createdAt:+day}));
         renderCalendar();
         const cell=document.querySelector('[data-day="2030-04-15"]');
-        return [cell.querySelectorAll('.calendar-marker-event').length,
-                cell.querySelectorAll('.calendar-marker-note').length].join(',');
+        return [cell.querySelectorAll(".calendar-fill i").length,
+                cell.querySelectorAll(".calendar-marker-note").length,
+                cell.querySelector(".calendar-more")?.textContent||""].join(",");
       };
-      return markers(12,4)==='6,4' && markers(11,11)==='5,5'
-        && markers(0,12)==='0,10' && markers(12,0)==='10,0' && markers(1,2)==='1,2';
+      return markers(12,4)==="1,1,+11" && markers(0,12)==="0,1,"
+        && markers(12,0)==="1,0,+11" && markers(1,2)==="1,1,";
     }""")
     js("localStorage.clear()")
     page.reload()
