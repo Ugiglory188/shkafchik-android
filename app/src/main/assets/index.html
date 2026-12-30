@@ -78,11 +78,28 @@
     <button id="dayNext" aria-label="Следующий день"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
    </div>
    <div id="dayCards"></div>
-   <div id="dayNotes"></div>
+   <div id="dayNotes" class="calendar-notes">
+    <div class="day-note-actions">
+     <button id="newDayNote">＋ Создать заметку</button>
+     <button id="linkDayNote">Привязать</button>
+    </div>
+    <div id="manualGroup"><h3>Привязанные заметки</h3><div id="manualNotes" class="notes"></div></div>
+    <details id="createdGroup" open>
+     <summary>Созданные в этот день</summary>
+     <div id="createdNotes" class="notes"></div>
+    </details>
+   </div>
   </div>
  </div>
 </section>
-<div class="modal-wrap" id="calendarNoteFolderModal"><div class="modal">
+<div class="modal-wrap workspace calendar-notes" id="linkNoteModal"><div class="modal">
+ <h3>Привязать заметку</h3>
+ <input id="linkSearch" type="search" placeholder="Поиск по названию и тексту" aria-label="Поиск заметки">
+ <select id="linkFolder" aria-label="Папка"></select>
+ <div id="linkResults" class="notes"></div>
+ <button class="secondary" data-close="linkNoteModal">Отмена</button>
+</div></div>
+<div class="modal-wrap workspace" id="calendarNoteFolderModal"><div class="modal">
  <h3>Куда сохранить заметку?</h3>
  <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится на главной.</p>
  <div id="calendarNoteFolderList" class="move-destination-list" role="listbox" aria-label="Папки для заметки"></div>
@@ -342,7 +359,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.86';
+ let version='0.2.87';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');

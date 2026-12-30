@@ -10,7 +10,8 @@ function openModal(id){
 function closeModal(id){
  if(id==='noteModal'&&$(id).classList.contains('show'))workspaceMotion.paper(true);
  $(id).classList.remove('show');
- if(id==='noteModal'&&isDayOpen())renderCalendar();
+ if(id==='linkNoteModal')clearNoteSearch();
+ if($('calendarScreen').classList.contains('visible')&&['noteModal','moveModal','deleteNoteConfirmModal'].includes(id))renderCalendar();
  if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app');
 }
 window.addEventListener('popstate',async e=>{
@@ -19,6 +20,7 @@ window.addEventListener('popstate',async e=>{
   if($('eventModal').classList.contains('show')&&!(e.state?.shkafchik?.modal||[]).includes('eventModal'))pushNavigation();
   return;
  }
+ if(dismissCalendarNotePicker())return;
  if(closeCalendarDay())return;
  if(isDayOpen()&&$('noteModal').classList.contains('show')&&!document.querySelector('.modal-wrap.show:not(#noteModal)')){
   handleEditorBack();return;
