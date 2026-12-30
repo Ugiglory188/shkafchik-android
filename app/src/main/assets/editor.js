@@ -3,6 +3,7 @@ let selectedEditorImage=null;
 let autoSaveTimer=null,editorDirty=false,editorRevision=0,editorFlush=null,pendingFiles=0;
 function handleEditorBack(){
  if(handleEventBack())return true;
+ if(dismissCalendarNotePicker())return true;
  if(closeCalendarDay())return true;
  if(!$('noteModal').classList.contains('show'))return false;
  // Let the usual history handler dismiss nested controls first.
@@ -90,6 +91,7 @@ function scheduleAutoSave(){
  autoSaveTimer=setTimeout(()=>persistNote(true),700);
 }
 let pendingNewNoteFolderId=undefined;
+let pendingCalendarDate;
 async function persistNote(silent=false){
  const revision=editorRevision;
  const title=$('noteTitle').value.trim();
@@ -103,6 +105,7 @@ async function persistNote(silent=false){
  let n=editingNote?db.notes.find(x=>x.id===editingNote):null;
  if(!n){
    n={id:uid(),folderId:pendingNewNoteFolderId!==undefined?pendingNewNoteFolderId:currentFolder,title,body,bodyHtml:htmlBody,attachments:files,color:selectedNoteColor||'',createdAt:now,updatedAt:now};
+   if(pendingCalendarDate)n.calendarDates=[pendingCalendarDate];
    db.notes.push(n);editingNote=viewingNote=n.id;pendingNewNoteFolderId=undefined;
  }else{
    if(!n.createdAt)n.createdAt=n.updatedAt||now;
@@ -122,12 +125,13 @@ async function persistNote(silent=false){
    if(!silent)toast('Не удалось сохранить изменения');
  }
 }
-function editNote(id=null,targetFolderId=undefined){
- if(editorFlush||editorDirty||pendingFiles)return flushEditor().then(ok=>{if(ok)editNote(id,targetFolderId)});
+function editNote(id=null,targetFolderId=undefined,calendarDate=null){
+ if(editorFlush||editorDirty||pendingFiles)return flushEditor().then(ok=>{if(ok)editNote(id,targetFolderId,calendarDate)});
  editorRevision++;
  clearTimeout(autoSaveTimer);
  editingNote=id;
  pendingNewNoteFolderId=id?undefined:targetFolderId;
+ pendingCalendarDate=id?null:calendarDate;
  let n=id?db.notes.find(x=>x.id===id):null;
  if(id && !n){toast('Не удалось найти заметку');return}
  viewingNote=id;

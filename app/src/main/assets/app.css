@@ -813,7 +813,7 @@ body.layout-mode-active .home-section-head:not(.notes-section-head){
 }
 
 /* Keep the day below existing editors, above the calendar and bottom bar. */
-body.day-open #calendarScreen{z-index:6!important}
+#calendarScreen{z-index:6!important}
 #dayPage{inset:0;z-index:7!important;padding:env(safe-area-inset-top) 0 0;overflow:hidden}
 #dayPage.visible{display:flex;flex-direction:column}
 .day-bar,#dayHero{display:flex;align-items:center;justify-content:space-between}
@@ -842,3 +842,23 @@ body.day-open #calendarScreen{z-index:6!important}
 #dayNotes h3{margin:0 0 6px;font-size:15px}
 #dayNotes .calendar-note span{font-size:15px}
 #openDay{border:0;background:var(--bg);color:inherit;padding:8px 10px;border-radius:12px;font:500 12px system-ui;white-space:nowrap}
+
+#calendarNoteFolderModal,#linkNoteModal{z-index:55!important}
+.day-note-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.day-note-actions button{background:var(--bg);color:var(--ink);border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;min-height:42px}
+#dayNotes h3,#dayNotes summary{margin:20px 0 10px;font-size:15px;font-weight:650;cursor:pointer}
+#dayNotes h3{cursor:auto}
+.calendar-notes .notes{gap:9px}
+.calendar-notes .note{padding:11px 10px 11px 13px;border-radius:16px;background:var(--bg);background:color-mix(in srgb,var(--note-color,transparent) 20%,var(--bg))}
+.calendar-notes .note-content,.unlink-note{padding:0;text-align:left;background:none;color:inherit;border:0}
+.calendar-notes .note-title{font-size:15px;line-height:1.3}
+.calendar-notes .note-preview{font-size:13px;margin-top:3px}
+.calendar-notes .note-preview:empty{display:none}
+.calendar-notes .note-path{display:block;font-size:11px}
+.unlink-note{width:40px;height:40px;font-size:21px;text-align:center;color:var(--muted)}
+#linkNoteModal .modal{display:flex;flex-direction:column;gap:10px}
+#linkNoteModal h3{margin:0}
+#linkNoteModal input,#linkNoteModal select{width:100%;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:inherit}
+#linkResults{overflow:auto;max-height:46dvh;overscroll-behavior:contain}
+.home-dark .calendar-notes{--bg:#32363c}
+.home-dark :is(#calendarNoteFolderModal,#linkNoteModal) .secondary{background:#363a42;color:var(--ink)}

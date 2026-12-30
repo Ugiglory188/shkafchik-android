@@ -25,7 +25,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.86',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.87',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -105,6 +105,11 @@ async function normalizeBackup(obj){
  for(const event of result.events)checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
  for(const note of result.notes){
   checkBackup(!('inlineMediaParts' in note));
+  if('calendarDates' in note){
+   checkBackup(Array.isArray(note.calendarDates)&&note.calendarDates.every(key=>
+    typeof key==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(key)&&dayKey(new Date(key+'T12:00'))===key));
+   note.calendarDates=[...new Set(note.calendarDates)];
+  }
   checkBackup(note.folderId==null||folders.has(note.folderId));
   checkBackup(['title','body','bodyHtml'].every(k=>note[k]==null||typeof note[k]==='string'));
   if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&!('assetKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));

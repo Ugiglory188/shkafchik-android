@@ -27,6 +27,7 @@ async function changeTrash(change,message){
 function markTrash(state,type,item,deletedAt,batch){
  if(!item||item.deletedAt)return false;
  const entry={type,id:item.id,deletedAt,batch};
+ if(type==='note')delete item.calendarDates;
  if(type==='photo'){
   const note=trashObject(state,'note',item.noteId);
   if(!note||note.photoId!==item.id||!note.hiddenPhotoNote)throw new Error('Нет связанной заметки');
