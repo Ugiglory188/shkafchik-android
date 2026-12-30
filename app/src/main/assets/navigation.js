@@ -10,6 +10,7 @@ function openModal(id){
 function closeModal(id){
  if(id==='noteModal'&&$(id).classList.contains('show'))workspaceMotion.paper(true);
  $(id).classList.remove('show');
+ if(id==='noteModal'&&isDayOpen())renderCalendar();
  if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app');
 }
 window.addEventListener('popstate',async e=>{
@@ -17,6 +18,10 @@ window.addEventListener('popstate',async e=>{
  if(handleEventBack()){
   if($('eventModal').classList.contains('show')&&!(e.state?.shkafchik?.modal||[]).includes('eventModal'))pushNavigation();
   return;
+ }
+ if(closeCalendarDay())return;
+ if(isDayOpen()&&$('noteModal').classList.contains('show')&&!document.querySelector('.modal-wrap.show:not(#noteModal)')){
+  handleEditorBack();return;
  }
  if(handleLayoutBack()){
   history.replaceState({shkafchik:navSnapshot()},'','#app');

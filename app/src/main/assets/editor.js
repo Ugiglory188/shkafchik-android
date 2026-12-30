@@ -3,6 +3,7 @@ let selectedEditorImage=null;
 let autoSaveTimer=null,editorDirty=false,editorRevision=0,editorFlush=null,pendingFiles=0;
 function handleEditorBack(){
  if(handleEventBack())return true;
+ if(closeCalendarDay())return true;
  if(!$('noteModal').classList.contains('show'))return false;
  // Let the usual history handler dismiss nested controls first.
  if(document.querySelector('.modal-wrap.show:not(#noteModal)'))return false;

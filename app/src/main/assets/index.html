@@ -60,6 +60,28 @@
 </nav>
 <div id="musicScreen" class="music-screen" aria-live="polite"><div class="music-placeholder">В разработке</div></div>
 <div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><h2 id="calendarMonth" aria-live="polite"></h2><button id="calendarToday">Сегодня</button><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
+<section id="dayPage" class="calendar-screen" aria-label="Страница дня">
+ <div class="day-bar">
+  <button id="dayBack" aria-label="Назад в календарь"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <span id="dayCompact"></span>
+  <button id="dayCreate" aria-label="Добавить событие"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+ </div>
+ <div id="dayScroll">
+  <div class="day-body">
+   <div id="dayHero">
+    <button id="dayPrev" aria-label="Предыдущий день"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <div id="dayHeading" aria-live="polite">
+     <span id="dayMonth"></span>
+     <strong id="dayNumber"></strong>
+     <span id="dayWeek"></span>
+    </div>
+    <button id="dayNext" aria-label="Следующий день"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+   </div>
+   <div id="dayCards"></div>
+   <div id="dayNotes"></div>
+  </div>
+ </div>
+</section>
 <div class="modal-wrap" id="calendarNoteFolderModal"><div class="modal">
  <h3>Куда сохранить заметку?</h3>
  <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится на главной.</p>
@@ -320,7 +342,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.85';
+ let version='0.2.86';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');

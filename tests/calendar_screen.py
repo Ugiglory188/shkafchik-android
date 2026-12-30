@@ -50,11 +50,70 @@ with sync_playwright() as pw:
     js("$('calendarScreen').addEventListener('calendar:open-day',e=>window.requested=e.detail.date)")
     cell(15).click()
     assert js("window.requested==='2030-04-15'")
+    assert page.is_visible('#dayPage')
+    assert page.locator('#dayNumber').inner_text() == '15'
+    assert page.locator('.day-card strong').all_text_contents() == page.locator('.calendar-event strong').all_text_contents()
+    assert page.locator('#dayNotes [data-calendar-note]').count() == 1
+    page.click('#dayBack')
+    cell(16).click()
+    assert not page.is_visible('#dayPage')
+    page.click('#openDay')
+    assert not page.locator('.day-card').count()
+    page.click('#dayCreate')
+    assert js("draft.date==='2030-04-16'")
+    page.click('#cancelEvent')
+    page.click('#dayPrev')
+    page.click('#dayNext')
+    assert js("dayKey(calendarSelected)==='2030-04-16'")
+    session = page.context.new_cdp_session(page)
+    def swipe(start, end):
+        for kind, x in [('touchStart',start),('touchMove',end),('touchEnd',None)]:
+            session.send('Input.dispatchTouchEvent', {
+                'type': kind, 'touchPoints': [] if x is None else [{'x':x, 'y':350}]
+            })
+    swipe(60,290)
+    page.wait_for_function("dayKey(calendarSelected)==='2030-04-15'")
+    page.click('#dayNotes [data-calendar-note]')
+    page.wait_for_selector('#noteModal.show')
+    js("handleEditorBack()")
+    page.wait_for_selector('#noteModal.show',state='hidden')
+    assert page.is_visible('#dayPage')
+    js("""()=>{
+      db.events[0].description='Подробности события. '.repeat(60);
+      renderCalendar();
+    }""")
+    js("$('dayScroll').scrollTop=450")
+    page.wait_for_function("$('dayCompact').style.opacity==='1'")
+    assert js("$('dayHero').style.opacity==='0'")
+    js("$('dayScroll').scrollTop=0")
+    page.locator('.day-card').nth(2).click()
+    assert js("editingCalendarEvent==='Повтор'")
+    page.click('#saveEvent')
+    page.wait_for_selector('#eventModal.show',state='hidden')
+    assert js("dayKey(calendarSelected)==='2030-04-15'")
+    js("selectCalendarDate(new Date(2030,3,30))")
+    swipe(290,60)
+    page.wait_for_function("dayKey(calendarSelected)==='2030-05-01'")
+    page.click('#dayPrev')
+    js("history.back()")
+    page.wait_for_selector('#dayPage',state='hidden')
+    assert js("dayKey(calendarSelected)==='2030-04-30' && $('calendarScreen').classList.contains('visible')")
+    assert js("""()=>{
+      const active=CalendarDates.isCurrent;
+      const event={date:'2030-04-08',time:'23:30',endDate:'2030-04-09',endTime:'01:00',repeat:'weekly'};
+      return active(event,new Date(2030,3,16,0,45)) &&
+        !active(event,new Date(2030,3,16,1,0)) &&
+        !active(event,new Date(2030,3,15,23,29)) &&
+        active({...event,repeat:'daily'},new Date(2030,3,16,0,20)) &&
+        active({...event,allDay:true},new Date(2030,3,16,18,0));
+    }""")
+    js("selectCalendarDate(new Date(2030,3,15));requestCalendarDay()")
     page.set_viewport_size({'width':320,'height':740})
     for theme in ['light','dark']:
         page.emulate_media(color_scheme=theme)
         page.wait_for_function(f"document.documentElement.classList.contains('home-dark')==={str(theme=='dark').lower()}")
         assert js("$('calendarScreen').scrollWidth===$('calendarScreen').clientWidth")
+    page.click("#dayBack")
     cell(17).click()
     assert page.locator('.calendar-event strong').inner_text() == 'Без цвета'
     page.click('#calendarNext')
