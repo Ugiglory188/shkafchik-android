@@ -16,6 +16,7 @@ async function makeBackup(){
  try{
   if(!storageReady||restoring)throw new Error('Хранилище недоступно');
   const snapshot=capture(db);
+  delete snapshot.undoDeletes;
   await fillBackupPhotos(snapshot.photos);
   for(const note of snapshot.notes)for(const item of note.attachments||[]){
    if(!item.assetKey)continue;
@@ -25,7 +26,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.88',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.89',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -77,6 +78,7 @@ async function normalizeBackup(obj){
   checkBackup(['photos','events','trash'].every(k=>Array.isArray(source[k])));
  }
  const result={events:[],photos:[],trash:[],noteColors:[],folderColors:[],eventColors:[],homeOrder:{},homeSlots:{},...source};
+ delete result.undoDeletes;
  for(const field of ['events','photos','trash','folderColors','noteColors','eventColors'])checkBackup(Array.isArray(result[field]));
  checkBackup(record(result.homeOrder)&&record(result.homeSlots)&&Object.values(result.homeOrder).every(Array.isArray));
  checkBackup(result.trash.every(t=>record(t)&&typeof t.id==='string'&&['note','folder','photo'].includes(t.type)));
@@ -102,7 +104,23 @@ async function normalizeBackup(obj){
    seen.add(f);
   }
  }
- for(const event of result.events)checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
+ const validDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dayKey(new Date(value+'T12:00'))===value;
+ const validTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+ for(const event of result.events){
+  checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
+  if('until' in event)checkBackup(validDay(event.until)&&event.until>event.date);
+  if('exceptions' in event){
+   checkBackup(record(event.exceptions)&&CalendarSeries.repeats(event));
+   for(const [key,item] of Object.entries(event.exceptions)){
+    checkBackup(validDay(key));
+    if(item===null)continue;
+    checkBackup(record(item)&&validDay(item.date)&&validDay(item.endDate)&&validTime(item.time)&&validTime(item.endTime)
+     &&typeof item.title==='string'&&typeof item.description==='string'&&typeof item.allDay==='boolean'
+     &&Number.isFinite(item.reminder)&&item.reminder>=0&&!CalendarDates.rangeError(item)
+     &&!('exceptions' in item)&&!('until' in item));
+   }
+  }
+ }
  for(const note of result.notes){
   checkBackup(!('inlineMediaParts' in note));
   if('calendarDates' in note){

@@ -1,3 +1,53 @@
+// The undo journal is committed in the same snapshot as the deletion.
+// Photos and notes stay in the trash; no media is copied into the journal.
+let undoTimer;
+function activeDeletes(state){
+ const now=Date.now();
+ return (state.undoDeletes||[]).filter(op=>op.expires>now);
+}
+function withDelete(state,op){
+ return [...activeDeletes(state),{...op,token:uid(),expires:Date.now()+8000}];
+}
+function showUndo(){
+ clearTimeout(undoTimer);
+ const live=activeDeletes(db);
+ if(live.length)db.undoDeletes=live;else delete db.undoDeletes;
+ const bar=$('undoBar');
+ bar.hidden=!live.length;
+ if(!live.length)return;
+ const op=live[live.length-1];
+ $('undoLabel').textContent=op.label+(live.length>1?' · '+live.length:'');
+ $('undoDelete').onclick=()=>undoRemoval(op);
+ undoTimer=setTimeout(showUndo,Math.max(1,Math.min(...live.map(x=>x.expires))-Date.now()));
+}
+async function undoRemoval(op){
+ if(document.body.inert||!activeDeletes(db).some(x=>x.token===op.token))return;
+ clearTimeout(undoTimer);
+ let ok;
+ if(op.type==='event'){
+  const events=db.events.slice(),i=events.findIndex(e=>e.id===op.before.id);
+  if(i<0&&!op.after)events.splice(op.index,0,op.before);
+  else if(i>=0&&JSON.stringify(events[i])===JSON.stringify(op.after))events[i]=op.before;
+  else if(i>=0&&op.key&&events[i].exceptions?.[op.key]===null){
+   const exceptions={...events[i].exceptions};
+   if(op.before.exceptions?.[op.key])exceptions[op.key]=op.before.exceptions[op.key];
+   else delete exceptions[op.key];
+   events[i]={...events[i],exceptions};
+  }else{
+   toast('Серия уже изменена. Отмена затронет новые правки.');
+   showUndo();return;
+  }
+  ok=await storeEvents(events,db.eventColors,db.undoDeletes.filter(x=>x.token!==op.token));
+ }else ok=await restoreTrash(op.type,op.id,op);
+ if(ok){
+  if($('calendarScreen').classList.contains('visible'))renderCalendar();
+  toast('Восстановлено');
+ }else{
+  // A failed write leaves both the deleted object and its recovery record intact.
+  op.expires=Date.now()+8000;
+ }
+ showUndo();
+}
 const trashLifetime=30*86400000;
 function trashObject(state,type,id){
  const list=type==='photo'?state.photos:type==='note'?state.notes:state.folders;
@@ -21,12 +71,17 @@ async function changeTrash(change,message){
   restoring=false;
   document.body.inert=false;
  }
- if(message)toast(message);
+ showUndo();
+ if(message&&!activeDeletes(db).length)toast(message);
  return true;
 }
 function markTrash(state,type,item,deletedAt,batch){
  if(!item||item.deletedAt)return false;
  const entry={type,id:item.id,deletedAt,batch};
+ if(!batch&&(type==='note'||type==='photo')){
+  state.undoDeletes=withDelete(state,{type,id:item.id,deletedAt,dates:item.calendarDates,
+   label:type==='note'?'Заметка удалена':'Фото удалено'});
+ }
  if(type==='note')delete item.calendarDates;
  if(type==='photo'){
   const note=trashObject(state,'note',item.noteId);
@@ -74,10 +129,14 @@ $('deleteContents').onclick=async()=>{
  },'Перемещено в корзину');
  if(ok){closeModal('confirmModal');if(ids.has(currentFolder))currentFolder=null;render()}
 };
-async function restoreTrash(type,id){
+async function restoreTrash(type,id,undo=null){
  const ok=await changeTrash(s=>{
   const target=s.trash.find(t=>t.type===type&&t.id===id);
   if(!target||Date.now()-target.deletedAt>=trashLifetime)return false;
+  if(undo&&target.deletedAt!==undo.deletedAt)return false;
+  const recovery=undo||activeDeletes(s).find(x=>x.type===type&&x.id===id&&x.deletedAt===target.deletedAt);
+  if(s.undoDeletes)s.undoDeletes=s.undoDeletes.filter(x=>x.type!==type||x.id!==id);
+  if(!s.undoDeletes?.length)delete s.undoDeletes;
   const folders=type==='folder'&&target.batch?new Set(descendants(id)):new Set();
   const restored=[];
   s.trash=s.trash.filter(t=>{
@@ -86,6 +145,7 @@ async function restoreTrash(type,id){
    const owner=t.type==='folder'?item.id:t.type==='photo'?item.parentId:item.folderId;
    if(t!==target&&!(folders.has(owner)&&target.batch===t.batch&&target.deletedAt===t.deletedAt))return true;
    delete item.deletedAt;
+   if(t===target&&type==='note'&&recovery?.dates)item.calendarDates=recovery.dates;
    restored.push([t,item]);
    return false;
   });
@@ -140,6 +200,7 @@ function purgeTrash(s,cutoff){
  for(const slots of Object.values(s.homeSlots))for(const key of removed)delete slots[key];
 }
 $('emptyTrash').onclick=async()=>{
+ if(activeDeletes(db).some(op=>op.type!=='event')){toast('Дождись завершения отмены удаления');return}
  if(!confirm('Удалить содержимое корзины окончательно?'))return;
  if(await changeTrash(s=>purgeTrash(s,Infinity),'Корзина очищена')){renderTrash();render()}
 };

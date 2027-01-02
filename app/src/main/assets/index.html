@@ -314,6 +314,14 @@
  <h3>Корзина</h3><div id="trashItems"></div><div class="actions"><button class="secondary" data-close="trashModal">Закрыть</button><button class="danger" id="emptyTrash">Очистить</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div id="undoBar" hidden role="status"><span id="undoLabel"></span><button id="undoDelete">Отменить</button></div>
+<div class="modal-wrap workspace" id="seriesModal"><div class="modal">
+ <h3 id="seriesPrompt"></h3>
+ <button class="secondary" data-series-scope="one">Только это событие</button>
+ <button class="secondary" data-series-scope="future">Это и все последующие события</button>
+ <button class="secondary" data-series-scope="all">Все события серии</button>
+ <button class="secondary" data-close="seriesModal">Отмена</button>
+</div></div>
 
 
 <div class="picker-overlay" id="eventTimeWheel" aria-hidden="true" >
@@ -359,7 +367,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.88';
+ let version='0.2.89';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');
@@ -499,6 +507,7 @@ $('confirmMove').onclick=()=>{
 };
 </script>
 <script src="trash.js"></script>
+<script src="calendar-series.js"></script>
 <script src="calendar.js"></script>
 <script src="reminders.js"></script>
 <script src="backup.js"></script>
@@ -509,7 +518,7 @@ $('addFolderTop').onclick=()=>editFolder();$('addNoteTop').onclick=()=>editNote(
 (async()=>{
  try{await initializePhotoStorage();}
  catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
- if(storageReady){await cleanupTrash();startReminderScanner()}
+ if(storageReady){await cleanupTrash();showUndo();startReminderScanner()}
  else alert('Не удалось загрузить фотографии или вложения. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
  render();history.replaceState({shkafchik:navSnapshot()},'','#app');
 })();

@@ -859,3 +859,12 @@ body.layout-mode-active .home-section-head:not(.notes-section-head){
 .day-motion-guard{position:fixed;inset:0;z-index:8;touch-action:none}
 .day-cover{position:absolute;inset:0;background:var(--surface);pointer-events:none;z-index:1}
 .day-cover .calendar-fill{z-index:0}
+
+#undoBar:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(var(--home-bar,61px) + 10px);width:min(92%,380px);padding:3px 8px 3px 16px;background:#28292c;color:white;border-radius:16px;box-shadow:0 3px 14px #0002;font-size:14px}
+#undoDelete{min-height:44px;background:none;border:0;color:#a6e8cd;font-weight:650}
+#toast:has(+ #undoBar:not([hidden])){bottom:calc(var(--home-bar,61px) + 76px)}
+#seriesModal,#calendarEventActions{z-index:92!important}
+#seriesModal .modal{display:grid;gap:9px}
+#seriesModal h3{margin-bottom:6px}
+#seriesModal button{min-height:44px}
+.home-dark :is(#seriesModal,#calendarEventActions) .secondary{background:var(--soft);color:var(--ink)}

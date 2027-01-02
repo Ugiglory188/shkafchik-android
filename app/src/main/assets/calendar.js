@@ -87,7 +87,7 @@ function renderCalendar(){
    if(key!==created)days.get(key)?.notes.push(note);
   }
  }
- for(const event of db.events){
+ for(const event of CalendarSeries.entries(db.events)){
   if((!event.endDate||event.date===event.endDate)&&!['daily','weekly','monthly','yearly'].includes(event.repeat)){
    days.get(event.date)?.events.push(event);
    continue;
@@ -130,30 +130,28 @@ function renderCalendar(){
 }
 let calendarActionEventId=null;
 function openCalendarEventActions(id){
- const ev=(db.events||[]).find(x=>String(x.id)===String(id));
+ const ev=CalendarSeries.resolve(db.events,id,calendarSelected)?.item;
  if(!ev)return;
- calendarActionEventId=ev.id;
+ calendarActionEventId=id;
  let wrap=$('calendarEventActions');
  if(!wrap){
-  wrap=document.createElement('div');wrap.className='modal-wrap';wrap.id='calendarEventActions';
-  wrap.innerHTML=`<div class="modal"><h3 id="calendarEventActionsTitle"></h3><p style="color:var(--muted);margin:0 0 16px">Что сделать с этим напоминанием?</p><div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="secondary" id="calendarEventEditAction">Редактировать</button><button type="button" class="danger" id="calendarEventDeleteAction">Удалить</button></div><div class="actions"><button type="button" class="secondary" id="calendarEventCancelAction">Отмена</button></div></div>`;
+  wrap=document.createElement('div');wrap.className='modal-wrap workspace';wrap.id='calendarEventActions';
+  wrap.innerHTML=`<div class="modal"><h3 id="calendarEventActionsTitle"></h3><p style="color:var(--muted);margin:0 0 16px">Что сделать с событием?</p><div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="secondary" id="calendarEventEditAction">Редактировать</button><button class="secondary" id="calendarDuplicate">Дублировать</button><button type="button" class="danger" id="calendarEventDeleteAction">Удалить</button></div><div class="actions"><button type="button" class="secondary" id="calendarEventCancelAction">Отмена</button></div></div>`;
   document.body.appendChild(wrap);
   $('calendarEventCancelAction').onclick=()=>closeModal('calendarEventActions');
   $('calendarEventEditAction').onclick=()=>{const selected=calendarActionEventId;closeModal('calendarEventActions');editCalendarEvent(selected);};
-  $('calendarEventDeleteAction').onclick=async()=>{
-   const selected=calendarActionEventId;
-   const item=(db.events||[]).find(x=>String(x.id)===String(selected));
-   if(!item)return;
-   if(!confirm('Удалить напоминание «'+(item.title||'Без названия')+'»?'))return;
-   if(!await storeEvents(db.events.filter(x=>String(x.id)!==String(selected))))return;
-   closeModal('calendarEventActions');renderCalendar();toast('Напоминание удалено');
+  $('calendarDuplicate').onclick=()=>{
+   closeModal('calendarEventActions');
+   editCalendarEvent(calendarActionEventId,true);
   };
+  $('calendarEventDeleteAction').onclick=()=>deleteCalendarEvent(
+   CalendarSeries.resolve(db.events,calendarActionEventId,calendarSelected),'calendarEventActions');
   wrap.addEventListener('click',e=>{if(e.target===wrap)closeModal('calendarEventActions');});
  }
  $('calendarEventActionsTitle').textContent=ev.title||'Без названия';
  openModal('calendarEventActions');
 }
-let editingCalendarEvent=null,initialEventState='',eventPalette=[];
+let editingOccurrence=null,editingCalendarEvent=null,initialEventState='',eventPalette=[];
 function eventState(){
  return JSON.stringify([draft,$('eventTitle').value,$('eventDescription').value,
   $('eventRepeat').value,$('eventReminder').value,selectedEventColor,eventPalette]);
@@ -163,6 +161,9 @@ function mayLeaveEvent(){
   confirm('Выйти без сохранения? Изменения события и палитры будут потеряны.'));
 }
 function handleEventBack(){
+ for(const id of ['seriesModal','calendarEventActions']){
+  if($(id)?.classList.contains('show')){closeModal(id);return true}
+ }
  if(!$('eventModal').classList.contains('show'))return false;
  if(dismissPicker())return true;
  if($('noteColorModal').classList.contains('show'))closeModal('noteColorModal');
@@ -343,24 +344,28 @@ function changeRange(key,value){
 $('allDay').onchange=e=>changeRange('allDay',e.target.checked);
 $('eventCustomColorBtn').onclick=()=>openCustomColorPicker('event',selectedEventColor==='none'?'#D69B45':selectedEventColor);
 
-function editCalendarEvent(id){
+function editCalendarEvent(id,duplicate=false){
  if($('eventModal').classList.contains('show')){
   if(activePicker||$('noteColorModal').classList.contains('show')||!mayLeaveEvent())return;
   closeModal('eventModal');
  }
- const ev=id?db.events.find(x=>x.id===id):null;editingCalendarEvent=id||null;
- $('eventModalTitle').textContent=ev?'Изменить событие':'Новое событие';
+ const context=id?CalendarSeries.resolve(db.events,id,calendarSelected):null;
+ if(id&&!context){toast('Событие больше недоступно');return}
+ const ev=context?.item;
+ editingOccurrence=duplicate?null:context;
+ editingCalendarEvent=editingOccurrence?id:null;
+ $('eventModalTitle').textContent=editingOccurrence?'Изменить событие':'Новое событие';
  $('eventTitle').value=ev?.title||'';
  draft=CalendarDates.eventRange(ev,dayKey(calendarSelected),currentClockValue());
  displayRange();
  $('eventDescription').value=ev?.description||'';
- $('eventRepeat').value=ev?.repeat||'none';
+ $('eventRepeat').value=duplicate?'none':ev?.repeat||'none';
  $('eventReminder').value=String(ev?.reminder??0);
  eventPalette=[...(db.eventColors||[])];
  setEventColor(ev?.color??'#D69B45');
  initialEventState=eventState();
  paperTheme();
- $('deleteEvent').style.display=ev?'block':'none';
+ $('deleteEvent').style.display=editingOccurrence?'block':'none';
  openModal('eventModal');
  fitEventText();
  $('eventScroll').scrollTop=0;
@@ -406,39 +411,71 @@ $('calendarPrev').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()
 $('calendarNext').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
 $('calendarNav').onclick=()=>{setBottomTab('calendar');renderCalendar();pushNavigation()};
 
-async function storeEvents(events,eventColors=db.eventColors){
+function chooseEventScope(context,deleting,apply){
+ if(!CalendarSeries.repeats(context.root))return apply('all');
+ $('seriesPrompt').textContent=deleting?'Что удалить?':'Что изменить?';
+ for(const button of $('seriesModal').querySelectorAll('[data-series-scope]')){
+  button.onclick=()=>{
+   closeModal('seriesModal');
+   return apply(button.dataset.seriesScope);
+  };
+ }
+ openModal('seriesModal');
+}
+function replaceSeries(context,scope,data){
+ const index=db.events.findIndex(e=>e.id===context.root.id&&JSON.stringify(e)===JSON.stringify(context.root));
+ if(index<0){toast('Открой событие заново');return}
+ try{
+  const changed=CalendarSeries.change(context,scope,data,uid());
+  const events=db.events.slice();
+  events.splice(index,1,...changed);
+  return {events,index,after:changed[0]};
+ }catch(error){alert(error.message)}
+}
+function deleteCalendarEvent(context,modal){
+ if(!context)return;
+ return chooseEventScope(context,true,async scope=>{
+  if(scope!=='one'&&CalendarSeries.repeats(context.root)&&
+    !confirm(scope==='all'?'Удалить всю серию?':'Удалить это и все последующие события?'))return;
+  const change=replaceSeries(context,scope,null);
+  if(!change)return;
+  const undo=withDelete(db,{type:'event',before:context.root,after:change.after,index:change.index,
+   key:scope==='one'?context.key:null,label:scope==='all'&&CalendarSeries.repeats(context.root)?'Серия удалена':'Событие удалено'});
+  if(!await storeEvents(change.events,db.eventColors,undo))return;
+  closeModal(modal);renderCalendar();showUndo();
+ });
+}
+async function storeEvents(events,eventColors=db.eventColors,undoDeletes=activeDeletes(db)){
  if(document.body.inert)return false;
  document.body.inert=true;
  try{
-  if(!await saveDatabase({...db,events,eventColors}))return false;
-  db.events=events;
-  db.eventColors=eventColors;
+  if(!await saveDatabase({...db,events,eventColors,undoDeletes:undoDeletes.length?undoDeletes:undefined}))return false;
+  Object.assign(db,{events,eventColors});
+  if(undoDeletes.length)db.undoDeletes=undoDeletes;else delete db.undoDeletes;
   scanCalendarReminders();
   return true;
  }finally{document.body.inert=false}
 }
-$('saveEvent').onclick=async()=>{
- const title=$('eventTitle').value.trim();
+$('saveEvent').onclick=()=>{
+ const title=$('eventTitle').value.trim(),context=editingOccurrence;
  if(!title){toast('Введи название события');$('eventTitle').focus();return}
  if(CalendarDates.rangeError(draft))return;
+ if(context&&eventState()===initialEventState){closeModal('eventModal');return}
  const data={...draft,title,description:$('eventDescription').value.trim(),
   repeat:$('eventRepeat').value,reminder:Number($('eventReminder').value),color:selectedEventColor};
- const events=editingCalendarEvent
-  ?db.events.map(e=>e.id===editingCalendarEvent?{...e,...data}:e)
-  :[...db.events,{id:uid(),...data,createdAt:Date.now()}];
- if(!await storeEvents(events,eventPalette))return;
- const [yy,mm,dd]=data.date.split('-').map(Number);
- if(!isDayOpen()||!editingCalendarEvent||!CalendarDates.coversDay(data,new Date(data.date+'T12:00'),new Date(dayKey(calendarSelected)+'T12:00'))){
-  calendarSelected=new Date(yy,mm-1,dd);
-  calendarCursor=new Date(yy,mm-1,1);
+ async function commit(scope){
+  const events=context?replaceSeries(context,scope,data)?.events:
+   [...db.events,{id:uid(),...data,createdAt:Date.now()}];
+  if(!events||!await storeEvents(events,eventPalette))return;
+  if(!context||context.item.date!==data.date){
+   calendarSelected=new Date(data.date+'T12:00');
+   calendarCursor=new Date(calendarSelected.getFullYear(),calendarSelected.getMonth(),1);
+  }
+  closeModal('eventModal');renderCalendar();toast('Событие сохранено');
  }
- closeModal('eventModal');renderCalendar();toast('Событие сохранено');
+ return context?chooseEventScope(context,false,commit):commit('all');
 };
-$('deleteEvent').onclick=async()=>{
- if(!editingCalendarEvent||!confirm('Удалить это событие?'))return;
- if(!await storeEvents(db.events.filter(e=>e.id!==editingCalendarEvent)))return;
- closeModal('eventModal');renderCalendar();toast('Событие удалено');
-};
+$('deleteEvent').onclick=()=>deleteCalendarEvent(editingOccurrence,'eventModal');
 
 let dayTimer;
 function isDayOpen(){return $('dayPage').classList.contains('visible')}
@@ -538,6 +575,7 @@ function buildDayCards(events,notes,paths){
    '<strong>'+esc(event.title)+'</strong>'+
    (event.description?'<span class="day-description">'+esc(event.description)+'</span>':'');
   card.onclick=()=>editCalendarEvent(event.id);
+  card.oncontextmenu=e=>{e.preventDefault();openCalendarEventActions(event.id)};
   return card;
  }));
  renderDayNotes(notes,key,paths);
