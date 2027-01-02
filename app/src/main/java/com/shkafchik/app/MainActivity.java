@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
 
     private void syncEventsFromPage() {
         if (web != null) web.evaluateJavascript(
-            "(function(){try{if(typeof db!=='undefined'&&window.AndroidAPI)AndroidAPI.syncReminders(JSON.stringify(db.events||[]));}catch(e){}})();", null);
+            "(function(){try{if(typeof db!=='undefined'&&storageReady)syncNativeReminders(db);}catch(e){}})();", null);
     }
 
     private int previousPaperFlags = -1;
