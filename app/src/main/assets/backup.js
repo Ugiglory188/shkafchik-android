@@ -26,7 +26,7 @@ async function makeBackup(){
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.90',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.91',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');

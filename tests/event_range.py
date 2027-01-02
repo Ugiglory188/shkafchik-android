@@ -37,6 +37,15 @@ with sync_playwright() as pw:
     page.fill('#pickMinute', '35')
     click('#confirmEventTime')
     assert js("draft.endDate==='2096-03-01' && draft.endTime==='00:35'")
+    before = js('JSON.stringify(draft)')
+    click('#endTime')
+    page.fill('#pickMinute','18')
+    click('#cancelEventTime')
+    click('#endTime')
+    click('#confirmEventTime')
+    click('#endDate')
+    click('#confirmEventDate')
+    assert js('JSON.stringify(draft)') == before
     click('#endTime')
     js("$('timeMinuteWheel').scrollTop=44*40")
     click('#confirmEventTime')
@@ -117,3 +126,27 @@ with sync_playwright() as pw:
     assert not page.is_visible('#eventModal')
     assert not errors, errors
     print("PASS full-screen, theme, back, palette, edit and restart")
+
+    js("editCalendarEvent(db.events[0].id)")
+    assert page.is_visible('#eventSavedColors [aria-pressed=true]')
+    page.set_viewport_size({'width':320,'height':350})
+    long_text='Проверка длинного описания. ' * 200
+    page.fill('#eventDescription',long_text)
+    page.press('#eventDescription','Control+End')
+    page.keyboard.type('!')
+    assert page.input_value('#eventDescription') == long_text+'!'
+    assert js("""()=>{
+      const el=$('eventDescription');
+      return el.scrollHeight>el.clientHeight && el.getBoundingClientRect().bottom<=innerHeight &&
+        $('saveEvent').getBoundingClientRect().top>=0 && $('eventScroll').scrollWidth===$('eventScroll').clientWidth;
+    }""")
+    for action in ['#duplicateEvent','#deleteEvent']:
+        page.once('dialog',lambda dialog:dialog.dismiss())
+        click(action)
+        assert page.input_value('#eventDescription') == long_text+'!'
+    page.once('dialog',lambda dialog:dialog.accept())
+    click('#duplicateEvent')
+    assert js("!editingOccurrence && $('eventRepeat').value==='none' && db.events.length===1 && $('eventDescription').value===db.events[0].description")
+    click('#cancelEvent')
+    assert not errors, errors
+    print('PASS unchanged picker, small viewport, long text, protected draft and duplicate')

@@ -136,7 +136,7 @@ function openCalendarEventActions(id){
  let wrap=$('calendarEventActions');
  if(!wrap){
   wrap=document.createElement('div');wrap.className='modal-wrap workspace';wrap.id='calendarEventActions';
-  wrap.innerHTML=`<div class="modal"><h3 id="calendarEventActionsTitle"></h3><p style="color:var(--muted);margin:0 0 16px">Что сделать с событием?</p><div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="secondary" id="calendarEventEditAction">Редактировать</button><button class="secondary" id="calendarDuplicate">Дублировать</button><button type="button" class="danger" id="calendarEventDeleteAction">Удалить</button></div><div class="actions"><button type="button" class="secondary" id="calendarEventCancelAction">Отмена</button></div></div>`;
+  wrap.innerHTML=`<div class="modal"><h3 id="calendarEventActionsTitle"></h3><p style="color:var(--muted);margin:0 0 16px">Что сделать с событием?</p><div class="event-menu"><button type="button" class="secondary" id="calendarEventEditAction">Редактировать</button><button class="secondary" id="calendarDuplicate">Дублировать</button><button type="button" class="danger" id="calendarEventDeleteAction">Удалить</button></div><div class="actions"><button type="button" class="secondary" id="calendarEventCancelAction">Отмена</button></div></div>`;
   document.body.appendChild(wrap);
   $('calendarEventCancelAction').onclick=()=>closeModal('calendarEventActions');
   $('calendarEventEditAction').onclick=()=>{const selected=calendarActionEventId;closeModal('calendarEventActions');editCalendarEvent(selected);};
@@ -172,8 +172,10 @@ function handleEventBack(){
 }
 function fitEventText(){
  for(const field of [$('eventTitle'),$('eventDescription')]){
+  const top=field.scrollTop;
   field.style.height='auto';
   field.style.height=field.scrollHeight+'px';
+  field.scrollTop=top;
  }
 }
 $('eventTitle').oninput=$('eventDescription').oninput=fitEventText;
@@ -183,15 +185,38 @@ let selectedEventColor='#D69B45';
 function setEventColor(color){
  selectedEventColor=color;
  $('eventModal').style.setProperty('--event-accent',/^#[0-9a-f]{6}$/i.test(color)?color:'transparent');
- $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.classList.toggle('selected',b.dataset.eventColor===color));
+ $('currentEventColor').textContent=color==='none'?'Без цвета':color;
+ $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>{
+  const active=b.dataset.eventColor.toLowerCase()===color.toLowerCase();
+  b.classList.toggle('selected',active);
+  b.setAttribute('aria-pressed',String(active));
+ });
  renderEventSavedColors();
 }
 $('eventColorPicker').querySelectorAll('[data-event-color]').forEach(b=>b.onclick=()=>setEventColor(b.dataset.eventColor));
 function renderEventSavedColors(){
  const box=$('eventSavedColors');if(!box)return;
- box.innerHTML=eventPalette.map((c,i)=>`<span class="saved-color-item"><button type="button" class="event-color-swatch ${selectedEventColor===c?'selected':''}" style="--swatch:${c}" data-event-saved-color="${c}" aria-label="Применить цвет"></button><button type="button" class="saved-color-remove" data-event-color-remove="${i}" aria-label="Удалить сохранённый цвет">×</button></span>`).join('');
- box.querySelectorAll('[data-event-saved-color]').forEach(b=>b.onclick=()=>setEventColor(b.dataset.eventSavedColor));
- box.querySelectorAll('[data-event-color-remove]').forEach(b=>b.onclick=()=>{eventPalette.splice(Number(b.dataset.eventColorRemove),1);renderEventSavedColors()});
+ $('favoriteHeading').hidden=!eventPalette.length;
+ box.replaceChildren(...eventPalette.map((color,i)=>{
+  const item=document.createElement('span');
+  item.className='saved-color-item';
+  const swatch=document.createElement('button'),remove=document.createElement('button');
+  swatch.className='event-color-swatch';
+  swatch.dataset.eventSavedColor=color;
+  swatch.style.backgroundColor=color;
+  const active=color.toLowerCase()===selectedEventColor.toLowerCase();
+  swatch.classList.toggle('selected',active);
+  swatch.setAttribute('aria-pressed',String(active));
+  swatch.setAttribute('aria-label','Применить цвет '+color);
+  swatch.onclick=()=>setEventColor(color);
+  remove.className='saved-color-remove';
+  remove.dataset.eventColorRemove=i;
+  remove.setAttribute('aria-label','Убрать из избранного '+color);
+  remove.textContent='×';
+  remove.onclick=()=>{eventPalette.splice(i,1);renderEventSavedColors()};
+  item.append(swatch,remove);
+  return item;
+ }));
 }
 renderEventSavedColors();
 
@@ -215,6 +240,7 @@ function showPicker(kind,confirm){
  activePicker=panel;
  panel.classList.toggle('dark',$('eventModal').classList.contains('show')?$('eventModal').classList.contains('dark'):document.documentElement.classList.contains('home-dark'));
  panel.classList.add('open');
+ panel.querySelector('.picker-card').scrollTop=0;
  panel.setAttribute('aria-hidden','false');
  panel.onclick=e=>{if(e.target===panel)dismissPicker()};
  $('cancelEvent'+kind).onclick=dismissPicker;
@@ -321,8 +347,11 @@ for(const [date,time,label] of endpoints){
  d.id=date;t.id=time;
  d.setAttribute('aria-label',label+' · дата');
  t.setAttribute('aria-label',label+' · время');
- d.onclick=()=>pickDate(draft[date],v=>changeRange(date,v));
- t.onclick=()=>pickTime(draft[time],v=>changeRange(time,v));
+ d.onclick=()=>pickDate(draft[date],v=>{if(v!==draft[date])changeRange(date,v)});
+ t.onclick=()=>{
+  $('timeHeading').textContent=label+' · время';
+  pickTime(draft[time],v=>{if(v!==draft[time])changeRange(time,v)});
+ };
  $('eventRange').append(row);
 }
 function displayRange(){
@@ -365,7 +394,7 @@ function editCalendarEvent(id,duplicate=false){
  setEventColor(ev?.color??'#D69B45');
  initialEventState=eventState();
  paperTheme();
- $('deleteEvent').style.display=editingOccurrence?'block':'none';
+ $('eventActions').hidden=!editingOccurrence;
  openModal('eventModal');
  fitEventText();
  $('eventScroll').scrollTop=0;
@@ -478,7 +507,10 @@ $('saveEvent').onclick=()=>{
  }
  return context?chooseEventScope(context,false,commit):commit('all');
 };
-$('deleteEvent').onclick=()=>deleteCalendarEvent(editingOccurrence,'eventModal');
+$('duplicateEvent').onclick=()=>editCalendarEvent(editingCalendarEvent,true);
+$('deleteEvent').onclick=()=>{
+ if(mayLeaveEvent())return deleteCalendarEvent(editingOccurrence,'eventModal');
+};
 
 let dayTimer;
 function isDayOpen(){return $('dayPage').classList.contains('visible')}
