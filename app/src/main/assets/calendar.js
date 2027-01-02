@@ -28,7 +28,7 @@ function calendarCell(date,day,month,today,selected){
  const note=day.notes.length?'<i class="calendar-marker-note"></i>':'';
  const count=extra?`<span class="calendar-more">+${extra>99?'99…':extra}</span>`:'';
  const label=calendarLabel.format(date);
- return `<button class="calendar-day ${date.getMonth()!==month?'muted':''}" data-day="${key}"
+ return `<button class="calendar-day ${date.getMonth()!==month?'muted':date.getDate()===1?'month-start':date.getDate()===daysInMonth(date.getFullYear(),month+1)?'month-end':''}" data-day="${key}"
   aria-pressed="${key===selected}" ${key===today?'aria-current="date"':''}
   aria-label="${label}, событий ${day.events.length}, заметок ${day.notes.length}">
   <span class="calendar-fill" aria-hidden="true">${fill}</span>
@@ -100,17 +100,17 @@ function renderCalendar(){
  const matches=days.get(key).notes;
  const dayEvents=days.get(key).events.sort(compareCalendarEvents);
  $('calendarDayNotes').innerHTML=`<div class="calendar-day-title">${calendarSelected.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}<button id="openDay">Открыть день ›</button></div>`+
- (dayEvents.length?dayEvents.map(ev=>`<button class="calendar-event" data-calendar-event="${ev.id}"><i class="event-stripe" style="background:${calendarColor(ev)||'transparent'}"></i><span class="event-main"><strong>${esc(ev.title)}</strong><small>${esc(ev.allDay?'Весь день':ev.time||'Весь день')}${ev.repeat&&ev.repeat!=='none'?' · '+({daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[ev.repeat]):''}</small></span></button>`).join(''):'')+
  calendarNotesMarkup(matches,key)+
  (matches.length>calendarNoteBatch?'<button class="secondary" id="allDayNotes">Все заметки дня ('+matches.length+')</button>':'')+
- (!dayEvents.length&&!matches.length?'<div class="empty">На эту дату заметок и событий нет</div>':'');
+ (!dayEvents.length&&!matches.length?'<div class="empty">Пока ничего нет. Нажмите «+», чтобы добавить событие.</div>':'');
  $('openDay').onclick=requestCalendarDay;
+ $('openDay').parentElement.after(...dayEvents.map(event=>eventCard(event,true)));
  if($('allDayNotes'))$('allDayNotes').onclick=()=>{
   requestCalendarDay();
   $('dayNotes').scrollIntoView({block:'start'});
  };
  selectedDayData={key,events:dayEvents,notes:matches,paths};
- if(isDayOpen())renderDayPage();
+ if(isDayOpen())renderDayPage();else refreshEventTimes();
  $('calendarDayNotes').querySelectorAll('[data-calendar-note]').forEach(b=>b.onclick=()=>viewNote(b.dataset.calendarNote));
  $('calendarDayNotes').querySelectorAll('[data-calendar-event]').forEach(b=>{
   let pressTimer=null,didLongPress=false,pressX=0,pressY=0;
@@ -213,7 +213,7 @@ function showPicker(kind,confirm){
  dismissPicker();
  const panel=$('event'+kind+'Wheel');
  activePicker=panel;
- panel.classList.toggle('dark',$('eventModal').classList.contains('dark'));
+ panel.classList.toggle('dark',$('eventModal').classList.contains('show')?$('eventModal').classList.contains('dark'):document.documentElement.classList.contains('home-dark'));
  panel.classList.add('open');
  panel.setAttribute('aria-hidden','false');
  panel.onclick=e=>{if(e.target===panel)dismissPicker()};
@@ -384,7 +384,7 @@ let calendarNoteFolderOptions=[];
 function renderCalendarNoteFolderList(){
  $('calendarNoteFolderList').innerHTML=calendarNoteFolderOptions.map(o=>`
  <button type="button" class="move-destination-option ${o.value===selectedCalendarNoteFolder?'selected':''}" data-calendar-note-folder="${esc(o.value)}" role="option" aria-selected="${o.value===selectedCalendarNoteFolder}">
-  <span class="move-folder-icon">${o.value==='__root__'?'⌂':'📁'}</span>
+  <span class="move-folder-icon">${o.value==='__root__'?'▤':'📁'}</span>
   <span class="move-folder-name">${esc(o.label)}</span>
   <span class="move-check"></span>
  </button>`).join('');
@@ -398,14 +398,17 @@ function openCalendarNoteFolderPicker(){
  renderCalendarNoteFolderList();
  openModal('calendarNoteFolderModal');
 }
-$('addCalendarNote').onclick=openCalendarNoteFolderPicker;
 $('cancelCalendarNoteFolder').onclick=()=>closeModal('calendarNoteFolderModal');
 $('confirmCalendarNoteFolder').onclick=()=>{
  const folderId=selectedCalendarNoteFolder==='__root__'?null:selectedCalendarNoteFolder;
  closeModal('calendarNoteFolderModal');
  editNote(null,folderId,dayKey(calendarSelected));
 };
-$('addCalendarEvent').onclick=()=>editCalendarEvent(null);
+$('calendarMonth').onclick=()=>{
+ const cursor=calendarCursor;
+ const day=Math.min(calendarSelected.getDate(),daysInMonth(cursor.getFullYear(),cursor.getMonth()+1));
+ pickDate(dayKey(new Date(cursor.getFullYear(),cursor.getMonth(),day)),key=>selectCalendarDate(new Date(key+'T12:00')));
+};
 $('cancelEvent').onclick=handleEventBack;
 $('calendarPrev').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
 $('calendarNext').onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
@@ -485,6 +488,7 @@ function closeCalendarDay(){
  workspaceMotion.day(true);
  $('dayPage').classList.remove('visible');
  document.body.classList.remove('day-open');
+ refreshEventTimes();
  history.replaceState({shkafchik:navSnapshot()},'','#app');
  $('calendarDays').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
  return true;
@@ -546,17 +550,38 @@ function renderDayPage(){
   buildDayCards(events,notes,paths);
   selectedDayData.rendered=true;
  }
- clearTimeout(dayTimer);
- function tick(){
-  const now=new Date();
-  const today=dayKey(now)===key;
-  $('dayCards').querySelectorAll('b').forEach((badge,i)=>{
-   const hidden=!today||!CalendarDates.isCurrent(events[i],now);
-   if(badge.hidden!==hidden)badge.hidden=hidden;
-  });
-  dayTimer=setTimeout(tick,60000-now.getTime()%60000);
+ refreshEventTimes();
+}
+function eventCard(event,compact){
+ const card=document.createElement('button');
+ card.className='event-card '+(compact?'calendar-event':'day-card');
+ card.style.setProperty('--tint',calendarColor(event)||'transparent');
+ const repeat={daily:'ежедневно',weekly:'еженедельно',monthly:'ежемесячно',yearly:'ежегодно'}[event.repeat];
+ const when=event.allDay||!event.time?'Весь день':event.time+(event.endTime?' – '+event.endTime:'');
+ card.innerHTML='<span class="day-time">'+esc(when)+(compact&&repeat?' · '+repeat:'')+'<b hidden>Сейчас</b></span>'+
+  '<strong>'+esc(event.title)+'</strong>'+
+  (event.description?'<span class="day-description">'+esc(event.description)+'</span>':'');
+ if(compact)card.dataset.calendarEvent=event.id;
+ else{
+  card.onclick=()=>editCalendarEvent(event.id);
+  card.oncontextmenu=e=>{e.preventDefault();openCalendarEventActions(event.id)};
  }
- tick();
+ return card;
+}
+function refreshEventTimes(){
+ clearTimeout(dayTimer);
+ if(!$('calendarScreen').classList.contains('visible')||document.hidden)return;
+ const {key,events}=selectedDayData,now=new Date(),today=dayKey(now)===key;
+ const clock=twoDigits(now.getHours())+':'+twoDigits(now.getMinutes());
+ const cards=isDayOpen()?$('dayCards').children:$('calendarDayNotes').querySelectorAll('.calendar-event');
+ events.forEach((event,i)=>{
+  const current=today&&CalendarDates.isCurrent(event,now);
+  const started=today&&!event.allDay&&event.time&&(event.time<=clock||
+   !CalendarDates.occursAtNoon(event,new Date(event.date+'T12:00'),new Date(key+'T12:00')));
+  cards[i].querySelector('b').hidden=!current;
+  cards[i].classList.toggle('elapsed',!!started&&!current);
+ });
+ dayTimer=setTimeout(refreshEventTimes,60000-now.getTime()%60000);
 }
 function buildDayCards(events,notes,paths){
  const date=calendarSelected,key=dayKey(date),scroll=$('dayScroll');
@@ -566,30 +591,19 @@ function buildDayCards(events,notes,paths){
  $('dayMonth').textContent=date.toLocaleDateString('ru-RU',{month:'long'})+' '+date.getFullYear();
  $('dayNumber').textContent=date.getDate();
  $('dayWeek').textContent=date.toLocaleDateString('ru-RU',{weekday:'long'});
- $('dayCards').replaceChildren(...events.map(event=>{
-  const card=document.createElement('button');
-  card.className='day-card';
-  card.style.setProperty('--tint',calendarColor(event)||'transparent');
-  const when=event.allDay||!event.time?'Весь день':event.time+(event.endTime?' – '+event.endTime:'');
-  card.innerHTML='<span class="day-time">'+esc(when)+'<b hidden>Сейчас</b></span>'+
-   '<strong>'+esc(event.title)+'</strong>'+
-   (event.description?'<span class="day-description">'+esc(event.description)+'</span>':'');
-  card.onclick=()=>editCalendarEvent(event.id);
-  card.oncontextmenu=e=>{e.preventDefault();openCalendarEventActions(event.id)};
-  return card;
- }));
+ $('dayCards').replaceChildren(...events.map(event=>eventCard(event,false)));
  renderDayNotes(notes,key,paths);
  collapseDay();
 }
 document.addEventListener('visibilitychange',()=>{
- if(isDayOpen()&&!document.hidden)renderCalendar();
+ if($('calendarScreen').classList.contains('visible')&&!document.hidden)renderCalendar();
 });
 // A missing path also excludes descendants of an inaccessible folder.
 function calendarAccessible(item){
  return !item.deletedAt&&!item.hidden&&!item.protected&&!item.locked&&!item.hiddenPhotoNote&&!item.photoId;
 }
 function calendarPaths(){
- const paths=new Map([[null,'Главная']]),children=new Map();
+ const paths=new Map([[null,'Заметки']]),children=new Map();
  for(const f of db.folders){
   if(!calendarAccessible(f))continue;
   const parent=f.parentId??null;

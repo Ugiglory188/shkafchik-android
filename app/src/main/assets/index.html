@@ -10,7 +10,7 @@
 <body class="home-active">
 <div class="app">
 <header>
- <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="header-version" id="appVersion">Версия приложения</div></div></div>
+ <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1></div></div>
  <div class="row" style="gap:8px">
   <button type="button" id="layoutModeButton" class="layout-mode-header-btn"></button>
   <button class="icon-btn" id="searchToggle" aria-label="Поиск"></button>
@@ -45,10 +45,7 @@
 <nav class="bottom" aria-label="Навигация">
  <div class="tab-strip">
   <button class="nav active" id="homeNav" aria-current="page">
-   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3l8.5 7.5V20a1 1 0 0 1-1 1H15v-7H9v7H4.5a1 1 0 0 1-1-1Z"/></svg>Главная
-  </button>
-  <button class="nav" id="musicNav">
-   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg>Музыка
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M3 8h3m-3 4h3m-3 4h3m5-8h6"/><rect x="5" y="3" width="15" height="18" rx="3"/></svg>Заметки
   </button>
   <button class="nav" id="calendarNav">
    <svg id="calendarNavDate" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M7.5 2.5v4m9-4v4"/><text id="calendarNavDay" x="12" y="13.8" text-anchor="middle"></text><text id="calendarNavMonth" x="12" y="19.5" text-anchor="middle"></text></svg>Календарь
@@ -58,8 +55,7 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
  </button>
 </nav>
-<div id="musicScreen" class="music-screen" aria-live="polite"><div class="music-placeholder">В разработке</div></div>
-<div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><h2 id="calendarMonth" aria-live="polite"></h2><button id="calendarToday">Сегодня</button><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
+<div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><button id="calendarMonth" aria-live="polite" aria-haspopup="dialog"></button><button id="calendarToday">Сегодня</button><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div></div></div>
 <section id="dayPage" class="calendar-screen" aria-label="Страница дня">
  <div class="day-bar">
   <button id="dayBack" aria-label="Назад в календарь"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
@@ -101,7 +97,7 @@
 </div></div>
 <div class="modal-wrap workspace" id="calendarNoteFolderModal"><div class="modal">
  <h3>Куда сохранить заметку?</h3>
- <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится на главной.</p>
+ <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится в разделе «Заметки».</p>
  <div id="calendarNoteFolderList" class="move-destination-list" role="listbox" aria-label="Папки для заметки"></div>
  <div class="actions"><button class="secondary" id="cancelCalendarNoteFolder">Отмена</button><button class="primary" id="confirmCalendarNoteFolder">Продолжить</button></div>
 </div></div>
@@ -137,6 +133,7 @@
 </div>
 <div class="modal-wrap workspace" id="settingsModal"><div class="modal">
  <h3>Настройки</h3>
+ <div class="header-version" id="appVersion">Версия приложения</div>
  <div class="settings-section language-section">
   <div class="settings-title">Язык приложения</div>
   <select id="languageSelect" class="language-select" aria-label="App language">
@@ -367,7 +364,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.89';
+ let version='0.2.90 (сборка 90)';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');
@@ -428,9 +425,9 @@ function openMoveDialog(type,id){
  $('moveModalTitle').textContent=isFolder?'Переместить папку':'Переместить заметку';
  $('moveModalHint').textContent=isFolder?'Выбери новое место для папки. Все её заметки и вложенные папки переместятся вместе с ней.':'Выбери папку, в которой должна находиться эта заметка.';
  const oldPath=isFolder?folderPath(item.parentId):folderPath(item.folderId);
- $('moveCurrent').innerHTML=`Сейчас находится: <b>${oldPath.length?'Главная › '+oldPath.map(x=>esc(x.name)).join(' › '):'Главная'}</b>`;
+ $('moveCurrent').innerHTML=`Сейчас находится: <b>${oldPath.length?'Заметки › '+oldPath.map(x=>esc(x.name)).join(' › '):'Заметки'}</b>`;
  const excluded=isFolder?new Set([id,...descendants(id)]):new Set();
- const options=[{value:'__root__',label:'Главная',depth:0,parentId:null,icon:'⌂',color:null,hasChildren:false}];
+ const options=[{value:'__root__',label:'Заметки',depth:0,parentId:null,icon:'▤',color:null,hasChildren:false}];
  function addChildren(parent,depth){
    db.folders.filter(f=>f.parentId===parent&&!f.deletedAt&&!excluded.has(f.id)).sort((a,b)=>a.name.localeCompare(b.name,'ru')).forEach(f=>{
      const hasChildren=db.folders.some(x=>x.parentId===f.id&&!x.deletedAt&&!excluded.has(x.id));
