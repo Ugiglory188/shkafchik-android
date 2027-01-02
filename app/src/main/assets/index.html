@@ -110,13 +110,13 @@
  <div id="eventScroll">
   <div class="manuscript">
    <textarea id="eventTitle" rows="1" maxlength="90" aria-label="Название события" placeholder="Название события"></textarea>
-   <textarea id="eventDescription" rows="3" aria-label="Описание" placeholder="Добавить описание"></textarea>
-   <label class="event-setting">Весь день <small id="allDayHint" hidden>От 09:00</small><input type="checkbox" id="allDay"></label>
+   <textarea id="eventDescription" rows="1" aria-label="Описание" placeholder="Добавить описание"></textarea>
+   <label class="event-setting">Весь день <small id="allDayHint" hidden>От 09:00</small><input type="checkbox" role="switch" id="allDay"></label>
    <div id="eventRange"></div>
    <small id="rangeError" role="alert"></small>
  <div class="event-setting"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
  <div class="event-setting"><label for="eventReminder">Напомнить</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
- <div class="field"><label>Цвет события</label><div class="event-color-picker" id="eventColorPicker">
+ <div class="field"><div class="event-color-label">Цвет события <span id="currentEventColor"></span></div><div class="event-color-picker" id="eventColorPicker">
   <button type="button" class="event-color-swatch" data-event-color="#D69B45" aria-label="Оранжевый" style="--swatch:#D69B45"></button>
   <button type="button" class="event-color-swatch" data-event-color="#4D9A78" aria-label="Зелёный" style="--swatch:#4D9A78"></button>
   <button type="button" class="event-color-swatch" data-event-color="#4F86C6" aria-label="Синий" style="--swatch:#4F86C6"></button>
@@ -125,9 +125,12 @@
   <button type="button" class="event-color-swatch" data-event-color="#D66B55" aria-label="Красный" style="--swatch:#D66B55"></button>
   <button type="button" class="event-color-swatch" data-event-color="#54AFA5" aria-label="Бирюзовый" style="--swatch:#54AFA5"></button>
   <button type="button" class="event-color-swatch" data-event-color="#82909E" aria-label="Серый" style="--swatch:#82909E"></button>
-  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без цвета" title="Не показывать точку">Без цвета</button>
- <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋ Свой цвет</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div></div>
-   <button id="deleteEvent">Удалить событие</button>
+  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без цвета" title="Без цвета">Без цвета</button>
+ <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋ Свой цвет</button></div><div id="favoriteHeading" hidden>Избранные цвета</div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div></div>
+   <div id="eventActions" hidden>
+    <button id="duplicateEvent"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M5 16H4a1 1 0 0 1-1-1V6a3 3 0 0 1 3-3h9a1 1 0 0 1 1 1v1"/></svg>Дублировать</button>
+    <button id="deleteEvent"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7"/></svg>Удалить</button>
+   </div>
   </div>
  </div>
 </div>
@@ -321,9 +324,9 @@
 </div></div>
 
 
-<div class="picker-overlay" id="eventTimeWheel" aria-hidden="true" >
+<div class="picker-overlay" id="eventTimeWheel" role="dialog" aria-modal="true" aria-labelledby="timeHeading" aria-hidden="true" >
  <div class="picker-card">
-  <div class="time-wheel-heading">Время события</div>
+  <div class="time-wheel-heading" id="timeHeading">Время события</div>
   <div class="date-tools"><input inputmode="numeric" maxlength="2" id="pickHour" aria-label="Часы"> : <input inputmode="numeric" maxlength="2" id="pickMinute" aria-label="Минуты"></div>
   <div class="time-wheel-columns">
    <div class="time-wheel-column" id="timeHourWheel" aria-label="Часы"></div>
@@ -336,7 +339,7 @@
   </div>
  </div>
 </div>
-<div class="picker-overlay" id="eventDateWheel" aria-hidden="true">
+<div class="picker-overlay" id="eventDateWheel" role="dialog" aria-modal="true" aria-label="Выбор даты" aria-hidden="true">
  <div class="picker-card">
   <div class="date-tools">
    <select id="pickMonth" aria-label="Месяц"></select>
@@ -364,7 +367,7 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.90 (сборка 90)';
+ let version='0.2.91 (сборка 91)';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
  const scheme=matchMedia('(prefers-color-scheme: dark)');
