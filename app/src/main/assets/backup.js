@@ -16,11 +16,17 @@ async function makeBackup(){
  try{
   if(!storageReady||restoring)throw new Error('Хранилище недоступно');
   const snapshot=capture(db);
+  delete snapshot.undoDeletes;
   await fillBackupPhotos(snapshot.photos);
+  for(const note of snapshot.notes)for(const item of note.attachments||[]){
+   if(!item.assetKey)continue;
+   item.data=await asDataURL(await documentBytes(item));
+   delete item.assetKey;
+  }
   snapshot.language=db.language||localStorage.getItem('shkafchik_language')||'ru';
   const payload={
    app:'Шкафчик',backupFormat:3,createdAt:new Date().toISOString(),
-   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.72',
+   appVersion:window.AndroidAPI?.getAppVersion?.()||'0.2.89',
    sha256:await backupDigest(snapshot),data:snapshot
   };
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
@@ -72,6 +78,7 @@ async function normalizeBackup(obj){
   checkBackup(['photos','events','trash'].every(k=>Array.isArray(source[k])));
  }
  const result={events:[],photos:[],trash:[],noteColors:[],folderColors:[],eventColors:[],homeOrder:{},homeSlots:{},...source};
+ delete result.undoDeletes;
  for(const field of ['events','photos','trash','folderColors','noteColors','eventColors'])checkBackup(Array.isArray(result[field]));
  checkBackup(record(result.homeOrder)&&record(result.homeSlots)&&Object.values(result.homeOrder).every(Array.isArray));
  checkBackup(result.trash.every(t=>record(t)&&typeof t.id==='string'&&['note','folder','photo'].includes(t.type)));
@@ -97,12 +104,33 @@ async function normalizeBackup(obj){
    seen.add(f);
   }
  }
- for(const event of result.events)checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
+ const validDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dayKey(new Date(value+'T12:00'))===value;
+ const validTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+ for(const event of result.events){
+  checkBackup(typeof event.date==='string'&&Number.isFinite(Date.parse(event.date+'T12:00:00')));
+  if('until' in event)checkBackup(validDay(event.until)&&event.until>event.date);
+  if('exceptions' in event){
+   checkBackup(record(event.exceptions)&&CalendarSeries.repeats(event));
+   for(const [key,item] of Object.entries(event.exceptions)){
+    checkBackup(validDay(key));
+    if(item===null)continue;
+    checkBackup(record(item)&&validDay(item.date)&&validDay(item.endDate)&&validTime(item.time)&&validTime(item.endTime)
+     &&typeof item.title==='string'&&typeof item.description==='string'&&typeof item.allDay==='boolean'
+     &&Number.isFinite(item.reminder)&&item.reminder>=0&&!CalendarDates.rangeError(item)
+     &&!('exceptions' in item)&&!('until' in item));
+   }
+  }
+ }
  for(const note of result.notes){
   checkBackup(!('inlineMediaParts' in note));
+  if('calendarDates' in note){
+   checkBackup(Array.isArray(note.calendarDates)&&note.calendarDates.every(key=>
+    typeof key==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(key)&&dayKey(new Date(key+'T12:00'))===key));
+   note.calendarDates=[...new Set(note.calendarDates)];
+  }
   checkBackup(note.folderId==null||folders.has(note.folderId));
   checkBackup(['title','body','bodyHtml'].every(k=>note[k]==null||typeof note[k]==='string'));
-  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
+  if(note.attachments!=null)checkBackup(Array.isArray(note.attachments)&&note.attachments.every(a=>record(a)&&!('fileMediaKey' in a)&&!('assetKey' in a)&&typeof a.data==='string'&&a.data.startsWith('data:')));
   if(note.hiddenPhotoNote||note.photoId!=null)checkBackup(photos.has(note.photoId)&&(!photos.get(note.photoId).noteId||photos.get(note.photoId).noteId===note.id));
  }
  const linked=new Set();
@@ -155,6 +183,13 @@ $('backupFileInput').onchange=async e=>{
    return;
   }
   status.textContent='Сохранение и проверка фотографий…';
+  for(const note of restored.notes)for(const item of note.attachments||[]){
+   if(!item.assetId)continue;
+   const bytes=await documentBytes(item);
+   if(item.size!=null)checkBackup(bytes.size===item.size);
+   item.assetKey=await putDocumentAsset(bytes);
+   delete item.data;
+  }
   await commitSnapshot(restored);
   committed=true;
   db=restored;

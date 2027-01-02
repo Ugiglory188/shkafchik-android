@@ -1,16 +1,46 @@
 let restoringNavigation=false;
 function navSnapshot(){return {folder:currentFolder,all:allMode,music:$('musicScreen').classList.contains('visible'),modal:[...document.querySelectorAll('.modal-wrap.show')].map(x=>x.id)}}
 function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:navSnapshot()},'','#app')}
-function openModal(id){$(id).classList.add('show');pushNavigation()}
-function closeModal(id){$(id).classList.remove('show');if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app')}
+function openModal(id){
+ workspaceMotion.stop();
+ $(id).classList.add('show');
+ if(id==='noteModal')workspaceMotion.paper(false);
+ pushNavigation();
+}
+function closeModal(id){
+ if(id==='noteModal'&&$(id).classList.contains('show'))workspaceMotion.paper(true);
+ $(id).classList.remove('show');
+ if(id==='linkNoteModal')clearNoteSearch();
+ if($('calendarScreen').classList.contains('visible')&&['noteModal','moveModal','deleteNoteConfirmModal'].includes(id))renderCalendar();
+ if(!restoringNavigation)history.replaceState({shkafchik:navSnapshot()},'','#app');
+}
 window.addEventListener('popstate',async e=>{
+ if(dismissPicker()){pushNavigation();return}
+ if(handleEventBack()){
+  if($('eventModal').classList.contains('show')&&!(e.state?.shkafchik?.modal||[]).includes('eventModal'))pushNavigation();
+  return;
+ }
+ if(dismissCalendarNotePicker())return;
+ if(closeCalendarDay())return;
+ if(isDayOpen()&&$('noteModal').classList.contains('show')&&!document.querySelector('.modal-wrap.show:not(#noteModal)')){
+  handleEditorBack();return;
+ }
+ if(handleLayoutBack()){
+  history.replaceState({shkafchik:navSnapshot()},'','#app');
+  return;
+ }
+ const previousFolder=currentFolder;
  const st=e.state?.shkafchik;
- if($('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal')){
-  if(!await flushEditor()){
+ const closingPaper=$('noteModal').classList.contains('show')&&!(st?.modal||[]).includes('noteModal');
+ if(closingPaper){
+  if(dismissPaperControls()||!await flushEditor()){
    pushNavigation();
    return;
   }
  }
+ const next=st?st.folder:db.folders.find(f=>f.id===currentFolder)?.parentId??null;
+ const transition=!closingPaper&&previousFolder!==next?workspaceMotion.folder(next):null;
+ if(closingPaper)workspaceMotion.paper(true);
  restoringNavigation=true;
  if(st){
   currentFolder=st.folder && db.folders.some(f=>f.id===st.folder&&!f.deletedAt)?st.folder:null;
@@ -23,6 +53,8 @@ window.addEventListener('popstate',async e=>{
   else currentFolder=null;
   allMode=false;setBottomTab('home');render();
  }
+ if(previousFolder!==currentFolder)window.scrollTo(0,st?.folderScroll||0);
+ transition?.();
  restoringNavigation=false;
 });
 // All dimmed modal overlays close when tapping outside their dialog.
@@ -32,7 +64,16 @@ document.querySelectorAll('.modal-wrap').forEach(overlay=>{
  });
 });
 
+const strip=document.querySelector('.tab-strip');
+function alignTab(){
+ const tab=strip.querySelector('.active');
+ strip.style.setProperty('--tab-offset',tab.offsetLeft+'px');
+ strip.style.setProperty('--tab-width',tab.offsetWidth+'px');
+}
+new ResizeObserver(alignTab).observe(strip);
 function setBottomTab(tab){
+ if($('createChoiceModal').classList.contains('show'))closeModal('createChoiceModal');
+ document.body.classList.toggle('home-active',tab==='home');
  const music=tab==='music',calendar=tab==='calendar';
  $('musicScreen').classList.toggle('visible',music);
  $('calendarScreen').classList.toggle('visible',calendar);
@@ -40,23 +81,56 @@ function setBottomTab(tab){
  $('homeNav').classList.toggle('active',tab==='home');
  $('musicNav').classList.toggle('active',music);
  $('calendarNav').classList.toggle('active',calendar);
+ alignTab();
+ for(const button of strip.children){
+  if(button.classList.contains('active'))button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
 }
 
-$('homeNav').onclick=()=>{setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation()};
+$('homeNav').onclick=()=>{
+ if(currentFolder&&document.body.classList.contains('home-active'))return openHomeFolder(null);
+ setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation();
+};
 $('musicNav').onclick=()=>{setBottomTab('music');pushNavigation()};
 
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>requestClose(b.dataset.close));
+const parentOffsets=new Map();
+function openHomeFolder(id){
+ if(id===currentFolder&&!allMode)return;
+ const back=folderPath(currentFolder).some(f=>f.parentId===id);
+ const offset=back?parentOffsets.get(id)||0:0;
+ if(!back)parentOffsets.set(currentFolder,scrollY);
+ const transition=workspaceMotion.folder(id);
+ // Save the parent offset before the shorter child grid can clamp it.
+ history.replaceState({shkafchik:{...navSnapshot(),folderScroll:window.scrollY}},'','#app');
+ currentFolder=id;allMode=false;
+ pushNavigation();
+ render();
+ window.scrollTo(0,offset);
+ transition?.();
+}
 function renderBreadcrumb(){
- let p=folderPath(currentFolder);
- let html=`<button class="crumb ${!currentFolder?'current':''}" data-go="root">Главная</button>`;
- p.forEach((f,i)=>html+=`<span>›</span><button class="crumb ${i===p.length-1?'current':''}" data-go="${f.id}">${esc(f.name)}</button>`);
- $('breadcrumb').innerHTML=html;
- $('breadcrumb').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{currentFolder=b.dataset.go==='root'?null:b.dataset.go;allMode=false;render();pushNavigation()});
- const banner=$('locationBanner');
- const active=p[p.length-1];
- if(active && !allMode){
-   banner.classList.remove('hidden');
-   banner.style.setProperty('--folder-accent',active.color);
-   banner.innerHTML=`<div class="folder-view-label">СЕЙЧАС ОТКРЫТА ПАПКА</div><div class="location-title"><span class="location-icon" style="background:${active.color}22;color:${active.color}">${active.icon}</span><span>${esc(active.name)}</span></div><div class="location-caption">Содержимое этой папки</div>`;
- } else { banner.classList.add('hidden'); banner.innerHTML=''; }
+ const path=folderPath(currentFolder);
+ const root=document.createElement('button');
+ root.className='crumb'+(currentFolder?'':' current');
+ root.textContent='Главная';root.dataset.go='root';
+ root.onclick=()=>openHomeFolder(null);
+ const trail=$('breadcrumb');
+ trail.replaceChildren(root);
+ for(const folder of path){
+  const crumb=document.createElement('button');
+  crumb.className='crumb';crumb.dataset.go=folder.id;
+  crumb.onclick=()=>openHomeFolder(folder.id);
+  if(folder.id===currentFolder){
+   crumb.classList.add('current');
+   const icon=document.createElement('span');
+   icon.className='location-icon';
+   icon.style.background=folder.color+'22';icon.style.color=folder.color;
+   icon.textContent=folder.icon;crumb.append(icon);
+  }
+  const label=document.createElement('span');
+  label.textContent=folder.name;crumb.append(label);
+  trail.append('›',crumb);
+ }
 }

@@ -59,7 +59,7 @@ function packNotes(notes,staged,next){
    }
   }
   if(note.attachments?.length){
-   note.attachments=note.attachments.map(({data,...file})=>({...file,fileMediaKey:reference(data)}));
+   note.attachments=note.attachments.map(({data,...file})=>file.assetKey?file:{...file,fileMediaKey:reference(data)});
   }
   return note;
  });
@@ -106,6 +106,33 @@ function writeMedia(idb,records,remove=[]){
   }catch(error){tx.abort();reject(error)}
  });
 }
+// Android WebView may buffer localStorage writes for several seconds. Keep
+// one durable commit alongside the media it references. Keep the old key for
+// upgrades. Never release previous media before the transaction completes.
+const durableAndroid=typeof window.AndroidAPI?.getAppVersion==='function';
+async function durablePut(id,value){
+ const idb=await openPhotoDB();
+ await new Promise((resolve,reject)=>{
+  const tx=idb.transaction(PHOTO_STORE_NAME,'readwrite',{durability:'strict'});
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||new Error('Запись прервана'));
+  tx.objectStore(PHOTO_STORE_NAME).put({id,value});
+ });
+}
+async function recoverAndroid(){
+ const idb=await openPhotoDB();
+ const read=id=>idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',id);
+ const saved=await read('editor:commit');
+ if(saved && saved.value!==localStorage.getItem('shkafchik_db')){
+  const recovered=JSON.parse(saved.value);
+  localStorage.setItem('shkafchik_db',saved.value);
+  db=recovered;
+ }
+ const last=(await read('editor:position'))?.value;
+ if(last&&db.notes.some(n=>n.id===last.id&&n.updatedAt===last.position.rev)){
+  try{localStorage.setItem('paper.position.'+last.id,JSON.stringify(last.position))}catch{}
+ }
+}
 async function commitSnapshot(snapshot){
  const next=new Map(), staged=[];
  const photos=snapshot.photos.map(({data,mediaKey,...photo})=>{
@@ -140,7 +167,16 @@ async function commitSnapshot(snapshot){
    const saved=await idbRequest(store,'get',record.id);
    if(saved?.data!==record.data)throw new Error('Ошибка проверки фотографии');
   }
+  const old=localStorage.getItem('shkafchik_db');
   localStorage.setItem('shkafchik_db',serialized);
+  if(durableAndroid){
+   try{await durablePut('editor:commit',serialized)}
+   catch(error){
+    if(old===null)localStorage.removeItem('shkafchik_db');
+    else localStorage.setItem('shkafchik_db',old);
+    throw error;
+   }
+  }
  }catch(error){
   if(idb)await writeMedia(idb,[],staged.map(p=>p.id)).catch(()=>{});
   throw error;
@@ -156,12 +192,13 @@ async function commitSnapshot(snapshot){
  }
  syncNativeReminders(snapshot);
 }
-function save(){
+function save(){return saveDatabase(db)}
+function saveDatabase(source){
  if(restoring||!storageReady){
   toast('Сохранение временно недоступно');
   return Promise.resolve(false);
  }
- const snapshot=capture(db);
+ const snapshot=capture(source);
  photoWriteQueue=photoWriteQueue.then(()=>commitSnapshot(snapshot)).then(()=>true).catch(err=>{
   toast(err.name==='QuotaExceededError'?'Недостаточно места для сохранения':'Изменения не сохранены. Проверь свободное место.');
   return false;
@@ -184,9 +221,11 @@ function releaseStoredPhotos(){
  }
 }
 async function initializePhotoStorage(){
+ if(durableAndroid)await recoverAndroid();
  const legacy=db.photos.some(p=>p.data)||db.notes.some(n=>
   n.attachments?.some(a=>a.data)||/data:image\//i.test(n.bodyHtml||''));
  await unpackNotes(db.notes);
+ await verifyDocumentAssets(db.notes);
  const deferred=db.photos.length>eagerPhotoLimit;
  let keys;
  if(deferred){
@@ -221,4 +260,53 @@ async function initializePhotoStorage(){
  }
  releaseStoredPhotos();
  storageReady=true;
+}
+
+// Original document bytes are immutable. Only metadata and a key travel through
+// editor history and ordinary saves. Reclaim unreferenced records on next launch
+// so undo, trash and interrupted writes cannot lose the previous contents.
+async function verifyDocumentAssets(notes){
+ const idb=await openPhotoDB();
+ const range=IDBKeyRange.bound('asset:','asset;',false,true);
+ const request=idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME).getAllKeys(range);
+ const keys=new Set(await new Promise((resolve,reject)=>{
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ }));
+ const used=new Set();
+ for(const note of notes)for(const item of note.attachments||[]){
+  if(!item.assetKey)continue;
+  if(!keys.has(item.assetKey))throw Error('Файл отсутствует');
+  used.add(item.assetKey);
+ }
+ const unused=[...keys].filter(k=>String(k).startsWith('asset:')&&!used.has(k));
+ if(unused.length)await writeMedia(idb,[],unused).catch(()=>console.warn('Очистка отложена'));
+}
+async function putDocumentAsset(source){
+ const id='asset:'+crypto.getRandomValues(new Uint32Array(4)).join('-');
+ // A picked File may reference the source provider. Materialize private chunks.
+ const parts=[];
+ for(let i=0;i<source.size;i+=1048576)parts.push(new Blob([await source.slice(i,i+1048576).arrayBuffer()]));
+ const bytes=new Blob(parts,{type:source.type||'application/octet-stream'});
+ await writeMedia(await openPhotoDB(),[{id,bytes}]);
+ const saved=await documentBytes({assetKey:id});
+ if(saved.size!==source.size)throw Error('Неполная запись');
+ return id;
+}
+async function documentBytes(item){
+ if(item.assetKey){
+  const idb=await openPhotoDB();
+  const record=await idbRequest(idb.transaction(PHOTO_STORE_NAME).objectStore(PHOTO_STORE_NAME),'get',item.assetKey);
+  if(!record?.bytes)throw Error('Вложение не найдено');
+  return record.bytes;
+ }
+ if(!item.data?.startsWith('data:'))throw Error('Нет данных');
+ return (await fetch(item.data)).blob();
+}
+function asDataURL(blob){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=reader.onabort=()=>reject(Error('Не удалось прочитать файл'));
+  reader.readAsDataURL(blob);
+ });
 }

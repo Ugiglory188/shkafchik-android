@@ -21,9 +21,9 @@ with sync_playwright() as pw:
       const style = selector => getComputedStyle(document.querySelector(selector));
       return document.querySelector('link[href="app.css"]').sheet !== null &&
         style('body').marginTop === '0px' &&
-        style('#viewModal .modal').flexDirection === 'column' &&
-        style('#viewScroll').overflowY === 'auto' &&
-        style('#viewBody').overflowY === 'visible';
+        style('#noteModal .modal').flexDirection === 'column' &&
+        style('#paperScroll').overflowY === 'auto' &&
+        style('#noteEditor').overflowY === 'visible';
     }""")
     print("PASS stylesheet and note scrolling layout")
     assert js("""() => {
@@ -51,8 +51,8 @@ with sync_playwright() as pw:
       $('calendarNav').click();
       $('addCalendarEvent').click();
       $('eventTitle').value='Встреча';
-      $('eventDate').value='2096-02-29';
-      $('eventTime').value='17:35';
+      changeRange('date','2096-02-29');
+      changeRange('time','17:35');
       $('eventRepeat').value='weekly';
       $('saveEvent').click();
     }""")
@@ -60,11 +60,12 @@ with sync_playwright() as pw:
     assert probe.evaluate("openReminderEvent(schedule[0].id)")
     probe.wait_for_function("editingCalendarEvent===schedule[0].id")
     assert probe.evaluate("""$('eventTitle').value==='Встреча' &&
-        $('eventDate').value==='2096-02-29' && $('eventTime').value==='17:35'""")
+        draft.date==='2096-02-29' && draft.time==='17:35' && draft.endTime==='18:35'""")
     probe.on("dialog", lambda dialog: dialog.accept())
     probe.evaluate("$('deleteEvent').click()")
+    probe.click('[data-series-scope="all"]')
     probe.wait_for_function("schedule.length===0")
-    probe.evaluate("""() => {
+    probe.evaluate("""async () => {
       $('homeNav').click();
       editFolder();
       $('folderName').value='Архив';
@@ -72,7 +73,7 @@ with sync_playwright() as pw:
       const key='folder:'+db.folders[0].id;
       startLayoutEditing();
       placeItem(key,3,2);
-      finishLayoutEditing();
+      await finishLayoutEditing();
       startLayoutEditing();
       placeItem(key,1,1);
       cancelLayoutEditing();
@@ -108,6 +109,7 @@ with sync_playwright() as pw:
       $('settingsBtn').click();
       $('languageSelect').value='en';
       $('languageSelect').dispatchEvent(new Event('change'));
+      $('applySettings').click();
       await save();
     }""")
     probe.reload()
@@ -126,8 +128,223 @@ with sync_playwright() as pw:
     probe.go_back()
     probe.wait_for_function("!$('noteModal').classList.contains('show')")
     print("PASS formatting, language, search and back navigation after reload")
+    # A single sheet for editing and reading, including an untitled chapter.
+    probe.set_viewport_size({"width": 360, "height": 410})
+    probe.evaluate("""() => {
+      editNote();
+      const host=$('noteEditor');
+      host.innerHTML='<h2>Часть</h2><p>Начало</p><ol start="7"><li>Запись</li></ol>';
+      host.focus();
+      getSelection().selectAllChildren(host.querySelector('p'));
+      rememberEditorSelection();
+      document.querySelector('[data-panel=marker]').click();
+      document.querySelector('[data-tray=marker] button').click();
+    }""")
+    probe.wait_for_function("editingNote && !editorDirty")
+    paper_id = probe.evaluate("editingNote")
+    assert probe.evaluate("""() => {
+      const note=db.notes.find(n=>n.id===editingNote);
+      const row=$('paperRow');
+      return !note.title && note.bodyHtml.includes('data-block="heading"') &&
+        note.bodyHtml.includes('background-color') && note.bodyHtml.includes('data-block="list"') &&
+        row.scrollWidth<=row.clientWidth && row.getBoundingClientRect().bottom<=innerHeight;
+    }""")
+    probe.click('#readPaper')
+    probe.wait_for_function("!$('noteEditor').isContentEditable")
+    assert probe.evaluate("!$('paperDock').offsetHeight && $('noteTitle').readOnly")
+    probe.click('#exitReading')
+    probe.evaluate("""() => {
+      $('noteEditor').append(' Конец');
+      $('noteEditor').dispatchEvent(new Event('input'));
+      savePaperOnPause();
+    }""")
+    probe.wait_for_function("!editorDirty")
+    probe.reload()
+    probe.wait_for_function("storageReady && location.hash==='#app'")
+    probe.evaluate("id=>viewNote(id)", paper_id)
+    assert probe.evaluate("""!$('noteTitle').value && $('noteEditor').isContentEditable &&
+      $('noteEditor').querySelector('ol').start===7 && $('noteEditor').innerText.includes('Конец')""")
+    print("PASS untitled blocks, marker, compact toolbar, reading and pause")
     probe.close()
     print("PASS calendar, schedule sync and reminder navigation")
+    # Exercise native clipboard commands in an isolated, foreground Chromium page.
+    typing = browser.new_page(viewport={"width": 360, "height": 410}, has_touch=True)
+    typing.set_default_timeout(7000)
+    typing.on("pageerror", lambda error: errors.append(str(error)))
+    serve_app(typing, page_file)
+    typing.goto("http://localhost/index.html")
+    typing.wait_for_function("storageReady && location.hash==='#app'")
+    act, tap, keys = typing.evaluate, typing.tap, typing.keyboard
+
+    def tray(name):
+        tap(f'[data-panel="{name}"]')
+
+    act("editNote()")
+    tap("#noteEditor")
+    for cmd in ("bold", "italic", "underline"):
+        tap(f"[data-cmd={cmd}]")
+    tray("styles")
+    tap("[data-cmd=strikeThrough]")
+    keys.insert_text("Письмо")
+    assert act("['bold','italic','underline','strikeThrough'].every(c=>document.queryCommandState(c))")
+    keys.press("Control+a")
+    tray("styles")
+    typing.select_option("#typeSize", "5")
+    tray("styles")
+    tap("[data-style=h2]")
+    tray("styles")
+    tap("[data-cmd=justifyCenter]")
+    assert act("""!!$('noteEditor').querySelector('h2') &&
+        getComputedStyle($('noteEditor').querySelector('h2')).textAlign==='center'""")
+    keys.press("Control+z")
+    assert act("getComputedStyle($('noteEditor').querySelector('h2')).textAlign!=='center'")
+    keys.press("Control+y")
+    assert act("getComputedStyle($('noteEditor').querySelector('h2')).textAlign==='center'")
+    act("""() => {
+      const text=document.createTreeWalker($('noteEditor'),NodeFilter.SHOW_TEXT).nextNode();
+      getSelection().setBaseAndExtent(text,1,text,4);
+      rememberEditorSelection();
+    }""")
+    tray("ink")
+    typing.fill("[data-tray=ink] input[type=text]", "#138842")
+    tap("[data-tray=ink] .favorite")
+    tap("[data-tray=ink] .applyColor")
+    assert act("getSelection().toString()==='ись'")
+    tray("marker")
+    tap("[data-tray=marker] .swatches button:nth-child(2)")
+    assert act("""$('noteEditor').innerHTML.includes('background-color') &&
+        $('noteEditor').querySelector('font[color="#138842"]').textContent==='ись'""")
+    tray("marker")
+    tap("[data-tray=marker] .swatches button:last-child")
+    assert act("""$('noteEditor').querySelector('font[color="#138842"]').textContent==='ись' &&
+        !$('noteEditor').innerHTML.includes('rgb(255, 194, 149)')""")
+    keys.press("Control+a")
+    keys.press("Control+c")
+    keys.press("End")
+    keys.press("Enter")
+    keys.press("Control+v")
+    typing.wait_for_function("$('noteEditor').textContent.split('Письмо').length===3")
+    act("finishNote(false)")
+    first = act("editingNote")
+    act("editNote()")
+    tap("#noteEditor")
+    tray("lists")
+    typing.fill("#startAt", "37")
+    tap("#setStart")
+    keys.insert_text("Начало")
+    keys.press("Enter")
+    keys.insert_text("Продолжение")
+    keys.press("Enter")
+    keys.press("Enter")
+    keys.insert_text("Задача")
+    assert act("""$('noteEditor').querySelector('ol').start===37 &&
+        $('noteEditor').querySelectorAll('li').length===2""")
+    tray("lists")
+    tap("#checklistBtn")
+    keys.press("Enter")
+    keys.insert_text("Проверка")
+    keys.press("Enter")
+    keys.press("Enter")
+    keys.insert_text("Конец")
+    tap("#noteEditor input[type=checkbox]")
+    assert act("""$('noteEditor').querySelectorAll('.check-row').length===2 &&
+        ![...$('noteEditor').querySelectorAll('.check-row')].some(n=>n.textContent.includes('Конец'))""")
+    act("finishNote(false)")
+    second = act("editingNote")
+    typing.reload()
+    typing.wait_for_function("storageReady && location.hash==='#app'")
+    act("id=>editNote(id)", second)
+    assert act("""$('noteEditor').querySelector('ol').start===37 &&
+        $('noteEditor').querySelector('input').checked && $('noteEditor').textContent.includes('Конец')""")
+    act("finishNote(false)")
+    act("id=>editNote(id)", first)
+    assert act("""$('noteEditor').querySelector('h2') &&
+        $('noteEditor').querySelector('font[color="#138842"]') &&
+        getComputedStyle($('noteEditor').querySelector('font[size]')).fontSize==='24px'""")
+    tray("ink")
+    tap("[data-tray=ink] [data-tab=stars]")
+    assert typing.locator('[data-tray=ink] [aria-label="#138842"]').count() == 1
+    assert not errors, errors
+    typing.close()
+    doc=browser.new_page(viewport={"width":360,"height":640},has_touch=True,is_mobile=True)
+    doc.set_default_timeout(10000)
+    doc.on('pageerror',lambda e: errors.append(str(e)))
+    serve_app(doc,page_file)
+    doc.goto("http://localhost/index.html")
+    ready="storageReady && location.hash==='#app'"
+    doc.wait_for_function(ready)
+    ev,click,wait=doc.evaluate,doc.click,doc.wait_for_function
+    ev("""()=>{editNote();const el=$('noteEditor');el.textContent='ДоПосле';el.focus();
+        getSelection().collapse(el.firstChild,2);rememberEditorSelection()}""")
+    click('[data-panel=add]')
+    assert ev("$('paperPanels').scrollWidth<=$('paperPanels').clientWidth")
+    click('#imageBtn',no_wait_after=True)
+    ev("""async()=>{
+      const cv=document.createElement('canvas');
+      const blob=await new Promise(r=>cv.toBlob(r));
+      await importDocuments([new File([blob],'first.png',{type:'image/png'}),
+        new File([blob],'other.png',{type:'image/png'})],true);
+      await importDocuments([new File(['original text'],'book.txt',{type:'text/plain'})],false)
+    }""")
+    wait("!editorDirty && $('noteEditor').querySelectorAll('figure img').length===2 && $('noteEditor').querySelector('img').naturalWidth>0")
+    assert ev("textHost.firstChild.textContent==='До' && textHost.lastChild.textContent==='После'")
+    click('#noteEditor figure img')
+    click('[data-pic=center]')
+    click('[data-pic=caption]')
+    doc.fill('#objectFields input','Подпись')
+    click('#objectForm [type=submit]')
+    click('[data-pic=down]')
+    assert ev("textHost.querySelectorAll('figure')[1].querySelector('figcaption').textContent==='Подпись'")
+    click('[data-pic=zoom]')
+    click('[data-zoom=in]')
+    assert ev("large.style.transform.includes('1.5')")
+    click('[data-zoom=close]')
+    click('[data-pic=remove]')
+    assert ev("textHost.querySelectorAll('figure').length===1")
+    ev("textHistory.step(true)")
+    assert ev("textHost.querySelectorAll('figure').length===2")
+    ev("caret(textHost,true)")
+    click('[data-panel=add]')
+    click('#newTable')
+    doc.locator('#objectFields input').nth(1).fill('6')
+    click('#objectForm [type=submit]')
+    click('[data-table="row+"]')
+    click('[data-table="col+"]')
+    assert ev("activeCell.closest('table').rows.length===4 && activeCell.parentNode.cells.length===7")
+    ev("operateTable('width',183);operateTable('color','#448822')")
+    ev("caret(activeCell);document.execCommand('insertText',false,'Ячейка');getSelection().selectAllChildren(activeCell);rememberEditorSelection()")
+    click('[data-cmd=bold]')
+    assert ev("!!textHost.querySelector('td b')")
+    ev("operateTable('col+');textHistory.step(true);textHistory.step(false);textHistory.step(true)")
+    assert ev("textHost.querySelector('.tableBox').scrollWidth>textHost.clientWidth")
+    ev("localStorage.paperTheme='dark';paperTheme()")
+    assert ev("$('noteModal').classList.contains('dark')")
+    assert ev("finishNote(false)")
+    doc.reload()
+    wait(ready)
+    ev("viewNote(db.notes[0].id)")
+    assert ev("""textHost.querySelector('td b').textContent==='Ячейка' &&
+        textHost.querySelector('col').style.width==='183px' && textHost.querySelector('td').style.backgroundColor &&
+        textHost.querySelectorAll('figure').length===2 && textHost.querySelector('figcaption').textContent==='Подпись'""")
+    assert ev("!localStorage.shkafchik_db.includes('blob:') && !localStorage.shkafchik_db.includes('base64,')")
+    assert ev("finishNote(false)")
+    archive=ev("""async()=>{window.AndroidAPI={saveBackup:(_,s)=>window.snapshot=s};
+      await makeBackup();return JSON.parse(window.snapshot)}""")
+    files=archive['data']['notes'][0]['attachments']
+    assert len(files)==3 and all('assetKey' not in x for x in files)
+    assert files[2]['data'].endswith('b3JpZ2luYWwgdGV4dA==')
+    with doc.expect_navigation():
+        ev("""backup=>{window.confirm=()=>true;window.alert=()=>{};
+            $('backupFileInput').onchange({target:{files:[new File([JSON.stringify(backup)],'copy.json')]}})}""",archive)
+    wait(ready)
+    assert ev("""async()=>{const files=db.notes[0].attachments;
+      return await (await documentBytes(files[2])).text()==='original text' &&
+        await asDataURL(await documentBytes(files[0]))==='"""+files[0]['data']+"""'}""")
+    assert not errors, errors
+    doc.close()
+    print("PASS original photos, movement, caption, zoom, table, formatting, undo and backup")
+
+    print("PASS selection, clipboard, color, history, lists and reopening")
     # Regression checks for 0.2.65. Work in the clean profile before storage fixtures.
     assert js("$('foldersHeading').offsetHeight===0 && $('notesHeading').offsetHeight===0")
     assert js("""async()=>{
@@ -187,11 +404,12 @@ with sync_playwright() as pw:
         db.notes=Array.from({length:notes},(_,i)=>({id:'n'+i,title:'N',createdAt:+day}));
         renderCalendar();
         const cell=document.querySelector('[data-day="2030-04-15"]');
-        return [cell.querySelectorAll('.calendar-marker-event').length,
-                cell.querySelectorAll('.calendar-marker-note').length].join(',');
+        return [cell.querySelectorAll(".calendar-fill i").length,
+                cell.querySelectorAll(".calendar-marker-note").length,
+                cell.querySelector(".calendar-more")?.textContent||""].join(",");
       };
-      return markers(12,4)==='6,4' && markers(11,11)==='5,5'
-        && markers(0,12)==='0,10' && markers(12,0)==='10,0' && markers(1,2)==='1,2';
+      return markers(12,4)==="1,1,+11" && markers(0,12)==="0,1,"
+        && markers(12,0)==="1,0,+11" && markers(1,2)==="1,1,";
     }""")
     js("localStorage.clear()")
     page.reload()
@@ -272,7 +490,10 @@ with sync_playwright() as pw:
       db.notes[0].attachments=[{name:'a.txt',data:'data:text/plain;base64,QQ=='}];
       await save();
       openObjectActions('photo','p1');
-      return await runObjectAction('delete');
+      runObjectAction('delete');
+      if(!$('deleteNoteConfirmModal').classList.contains('show'))return false;
+      await $('confirmDeleteNote').onclick();
+      return !!db.photos[0].deletedAt;
     }""")
     page.reload()
     page.wait_for_function("location.hash==='#app'")
@@ -322,7 +543,8 @@ with sync_playwright() as pw:
     }""")
     assert js("""async()=>{
       activePhotoId='p1';
-      await $('removePhotoBtn').onclick();
+      openObjectActions('photo',activePhotoId);runObjectAction('delete');
+      await $('confirmDeleteNote').onclick();
       const stamp=Date.now()-29*86400000;
       db.photos[0].deletedAt=db.notes[0].deletedAt=db.trash.find(t=>t.type==='photo').deletedAt=stamp;
       await cleanupTrash();
@@ -356,10 +578,11 @@ with sync_playwright() as pw:
     assert js("persistNote(false)")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("""() => {
+    assert js("""async () => {
       const note=db.notes.find(n=>n.attachments?.length);
+      const bytes=new Uint8Array(await (await documentBytes(note.attachments[0])).arrayBuffer());
       return note.bodyHtml.includes('width: 47%') && note.bodyHtml.includes(db.photos[0].data)
-        && atob(note.attachments[0].data.split(',')[1]).endsWith('*')
+        && bytes.length===6*1024*1024 && bytes[bytes.length-1]===42 && !bytes.subarray(0,-1).some(Boolean)
         && note.attachments[0].size===6*1024*1024;
     }""")
     print("Metadata characters after adding 6 MiB:",js("localStorage.shkafchik_db.length"))
@@ -376,20 +599,23 @@ with sync_playwright() as pw:
       if(!await save())return false;
       const after=persisted();
       return before.inlineMediaParts[1]===after.inlineMediaParts[1]
-        && before.attachments[0].fileMediaKey===after.attachments[0].fileMediaKey;
+        && before.attachments[0].assetKey && before.attachments[0].assetKey===after.attachments[0].assetKey;
     }""")
     # Failed metadata write must leave the previous document readable.
     assert js("""async()=>{
       const original=Storage.prototype.setItem;
       Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
       try{
-        db.notes.find(n=>n.attachments?.length).attachments[0].data='data:text/plain;base64,QQ==';
+        db.notes.find(n=>n.attachments?.length).attachments[0].assetKey=await putDocumentAsset(new Blob(['A']));
         return !await save();
       }finally{Storage.prototype.setItem=original}
     }""")
     page.reload()
     page.wait_for_function("storageReady")
-    assert js("db.notes.find(n=>n.attachments?.length).attachments[0].data.length>8000000")
+    assert js("""async()=>{
+      const bytes=await documentBytes(db.notes.find(n=>n.attachments?.length).attachments[0]);
+      return bytes.size===6*1024*1024 && (await bytes.slice(-1).text())==='*';
+    }""")
     # A photo collection over the WebView localStorage limit.
     large = dict(old, photos=[dict(id=f"photo{i}",data=image) for i in range(12)])
     js("""async()=>{const c=document.createElement('canvas');c.width=c.height=480;
@@ -436,8 +662,8 @@ with sync_playwright() as pw:
     page.wait_for_function("$('photoActionsPreview').naturalWidth>0")
     js("closeModal('photoActionsModal')")
     js("viewNote(db.photos[28].noteId)")
-    page.wait_for_function("$('viewBody').querySelector('img').naturalWidth>0")
-    js("closeModal('viewModal')")
+    page.wait_for_function("$('linkedPhotoEditorPreview').querySelector('img').naturalWidth>0")
+    js("closeModal('noteModal')")
     exported=js("""async()=>{
       window.AndroidAPI={saveBackup:(_,json)=>window.output=json};
       await makeBackup();

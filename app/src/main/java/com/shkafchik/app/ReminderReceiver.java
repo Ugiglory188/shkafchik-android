@@ -33,53 +33,69 @@ public class ReminderReceiver extends BroadcastReceiver {
         }
     }
 
-    static void saveAndSchedule(Context c, String json) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(JSON_KEY, json).apply();
-        scheduleAll(c, json);
-    }
-
-    static void scheduleFromPrefs(Context c) {
-        String json = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(JSON_KEY, "[]");
-        scheduleAll(c, json);
-    }
-
-    static void scheduleAll(Context c, String json) {
-        createChannel(c);
-        AlarmManager am = (AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+    static synchronized void saveAndSchedule(Context c, String json) {
         android.content.SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        Set<String> previouslyScheduled = prefs.getStringSet("scheduled_ids", new HashSet<String>());
-        for (String oldId : previouslyScheduled) {
-            PendingIntent old = pending(c, oldId, null, null, false);
-            if (old != null) { am.cancel(old); old.cancel(); }
-        }
+        String previous = prefs.getString(JSON_KEY, "[]");
+        schedule(c, json, previous, null);
+    }
+
+    static synchronized void scheduleFromPrefs(Context c) {
+        schedule(c, c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(JSON_KEY, "[]"), null, null);
+    }
+
+    // Only advance the alarm that fired. Other events may be due in the same minute.
+    private static synchronized void advance(Context c, String id) {
+        String json = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(JSON_KEY, "[]");
+        schedule(c, json, json, id);
+    }
+
+    private static void schedule(Context c, String json, String previous, String fired) {
+        createChannel(c);
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Set<String> obsolete = new HashSet<>(prefs.getStringSet("scheduled_ids", new HashSet<>()));
         Set<String> scheduled = new HashSet<>();
         try {
-            JSONArray events = new JSONArray(json == null ? "[]" : json);
-            for (int i = 0; i < events.length(); i++) {
+            java.util.Map<String,String> prior = new java.util.HashMap<>();
+            JSONArray oldEvents = new JSONArray(previous == null ? "[]" : previous);
+            for (int i=0; i<oldEvents.length(); i++) {
+                JSONObject old = oldEvents.optJSONObject(i);
+                if (old != null) prior.put(old.optString("id"), old.toString());
+            }
+            JSONArray events = new JSONArray(json);
+            for (int i=0; i<events.length(); i++) {
                 JSONObject ev = events.optJSONObject(i);
-                if (ev == null) continue;
+                if (ev == null || ev.optBoolean("deleted")) continue;
                 String id = ev.optString("id", "");
                 if (id.isEmpty()) continue;
-                if (ev.optBoolean("deleted", false)) continue;
-                long at = nextReminder(ev);
+                if (obsolete.contains(id) && !id.equals(fired) && ev.toString().equals(prior.get(id))) {
+                    obsolete.remove(id);
+                    scheduled.add(id);
+                    continue;
+                }
+                String[] day = new String[1];
+                long at = nextReminder(ev, day);
                 if (at <= System.currentTimeMillis()) continue;
                 Intent intent = new Intent(c, ReminderReceiver.class).setAction(ACTION)
-                    .putExtra("event_id", id)
+                    .putExtra("event_id", id).putExtra("event_day", day[0])
                     .putExtra("title", ev.optString("title", "Напоминание"))
                     .putExtra("message", message(ev));
                 PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode(), intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-                } else if (Build.VERSION.SDK_INT >= 23) {
+                if (Build.VERSION.SDK_INT < 31 || !am.canScheduleExactAlarms())
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-                } else {
-                    am.set(AlarmManager.RTC_WAKEUP, at, pi);
-                }
+                else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
                 scheduled.add(id);
+                obsolete.remove(id);
             }
-            prefs.edit().putStringSet("scheduled_ids", scheduled).apply();
-        } catch (Exception ignored) { }
+            for (String id : obsolete) {
+                PendingIntent old = pending(c,id,null,null,false);
+                if (old != null) { am.cancel(old); old.cancel(); }
+            }
+            prefs.edit().putString(JSON_KEY,json).putStringSet("scheduled_ids",scheduled).apply();
+        } catch (Exception error) {
+            android.util.Log.w("Calendar", "Could not update alarms");
+        }
     }
 
     private static PendingIntent pending(Context c, String id, String title, String msg, boolean create) {
@@ -93,11 +109,16 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     private static String message(JSONObject ev) {
         String desc = ev.optString("description", "");
+        if (ev.optBoolean("allDay")) return (desc.isEmpty() ? "" : desc + " · ") + "Весь день";
         String time = ev.optString("time", "09:00");
         return (desc.isEmpty() ? "" : desc + " · ") + "Время: " + time;
     }
 
     private static long nextReminder(JSONObject ev) {
+        return nextReminder(ev, new String[1]);
+    }
+
+    private static long nextReminder(JSONObject ev, String[] dayKey) {
         try {
             String dateText = ev.optString("date", "");
             String[] d = dateText.split("-");
@@ -105,7 +126,8 @@ public class ReminderReceiver extends BroadcastReceiver {
             Calendar base = Calendar.getInstance();
             base.set(Integer.parseInt(d[0]), Integer.parseInt(d[1])-1, Integer.parseInt(d[2]), 12, 0, 0);
             base.set(Calendar.MILLISECOND, 0);
-            String[] t = ev.optString("time", "09:00").split(":");
+            String time = ev.optString("time", "09:00");
+            String[] t = (ev.optBoolean("allDay") || time.isEmpty() ? "09:00" : time).split(":");
             int hour = Integer.parseInt(t[0]), minute = Integer.parseInt(t[1]);
             long lead = Math.multiplyExact(Math.max(0L, ev.optLong("reminder", 0)), 60000L);
             String repeat = ev.optString("repeat", "none");
@@ -127,9 +149,17 @@ public class ReminderReceiver extends BroadcastReceiver {
                 case "yearly" -> 8 * 366;
                 default -> 0;
             };
-            for (int day = 0; day <= horizon; day++) {
+            JSONObject exceptions = ev.optJSONObject("exceptions");
+            String until = ev.optString("until", "");
+            long limit = (long)horizon * (1L + (exceptions == null ? 0 : exceptions.length()));
+            for (long day = 0; day <= limit; day++) {
                 if (day > 0) candidate.add(Calendar.DAY_OF_MONTH, 1);
                 if (!occurs(base, candidate, repeat)) continue;
+                String key = java.time.LocalDate.of(candidate.get(Calendar.YEAR),
+                    candidate.get(Calendar.MONTH)+1, candidate.get(Calendar.DAY_OF_MONTH)).toString();
+                if (!until.isEmpty() && key.compareTo(until) >= 0) break;
+                if (exceptions != null && exceptions.has(key)) continue;
+                dayKey[0] = key;
                 Calendar eventAt = (Calendar)candidate.clone();
                 eventAt.set(Calendar.HOUR_OF_DAY, hour);
                 eventAt.set(Calendar.MINUTE, minute);
@@ -166,7 +196,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         String eventId = intent.getStringExtra("event_id");
         Intent openApp = new Intent(context, MainActivity.class);
         openApp.setAction("com.shkafchik.app.OPEN_EVENT");
-        openApp.putExtra("open_event_id", eventId);
+        String day = intent.getStringExtra("event_day");
+        openApp.putExtra("open_event_id", day == null ? eventId : eventId + "|" + day);
         openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP |
             Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(context,
@@ -185,6 +216,6 @@ public class ReminderReceiver extends BroadcastReceiver {
                 == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             nm.notify(eventId == null ? (int)System.currentTimeMillis() : eventId.hashCode(), n);
         }
-        scheduleFromPrefs(context);
+        advance(context,eventId);
     }
 }

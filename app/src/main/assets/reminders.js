@@ -1,5 +1,5 @@
 function syncNativeReminders(snapshot){
- try{window.AndroidAPI?.syncReminders?.(JSON.stringify(snapshot.events||[]))}catch(e){console.warn('Напоминания не обновлены')}
+ try{window.AndroidAPI?.syncReminders?.(JSON.stringify([...CalendarSeries.entries(snapshot.events||[])]))}catch(e){console.warn('Напоминания не обновлены')}
 }
 
 function showNativeNotification(title,message,eventId){
@@ -45,7 +45,7 @@ $('testNotificationBtn').onclick=()=>{
  $('notificationStatus').textContent=ok?'Запрос отправлен Android. Подожди несколько секунд.':'Android API не найден. Открой APK, собранный конструктором с включёнными уведомлениями.';
 };
 function scanCalendarReminders(){
- if(restoring||!storageReady)return;
+ if(restoring||!storageReady||typeof window.AndroidAPI?.syncReminders==='function')return;
  if(!Array.isArray(db.events)||!db.events.length)return;
  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const sent=Array.isArray(db.notificationSent)?db.notificationSent:[];
@@ -53,16 +53,17 @@ function scanCalendarReminders(){
  for(let offset=0;offset<=1;offset++){
   const day=new Date(today.getFullYear(),today.getMonth(),today.getDate()+offset,12);
   const keyDate=dayKey(day);
-  for(const ev of db.events){
+  for(const ev of CalendarSeries.entries(db.events)){
    if(!eventOccursOn(ev,day))continue;
-   const parts=(ev.time||'09:00').split(':').map(Number);
+   const time=ev.allDay?'09:00':ev.time||'09:00';
+   const parts=time.split(':').map(Number);
    const eventAt=new Date(day.getFullYear(),day.getMonth(),day.getDate(),parts[0]||0,parts[1]||0);
    const remindAt=new Date(eventAt.getTime()-(Number(ev.reminder)||0)*60000);
-   const dedupe=String(ev.id)+'|'+keyDate;
+   const dedupe=String(ev.id)+'|'+keyDate+'|'+remindAt.getTime();
    if(sent.includes(dedupe))continue;
    // Send only near the reminder moment; do not fire stale reminders after an event.
    if(now>=remindAt && now<=new Date(eventAt.getTime()+5*60000)){
-    const message=[ev.description||'', 'Время: '+(ev.time||'09:00')].filter(Boolean).join('\n');
+    const message=[ev.description||'', ev.allDay?'Весь день':'Время: '+time].filter(Boolean).join('\n');
     if(showNativeNotification(ev.title||'Напоминание',message,ev.id)){
      sent.push(dedupe);changed=true;
     }
@@ -84,9 +85,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanCalend
 window.addEventListener('focus',scanCalendarReminders);
 
 window.openReminderEvent=function(id){
- const ev=(db.events||[]).find(x=>String(x.id)===String(id));
+ const [eventId,occurrence]=String(id).split('|');
+ const ev=Array.from(CalendarSeries.entries(db.events)).find(x=>x.id===eventId);
  if(!ev){console.warn('Reminder event not found',id);return false}
- const p=(ev.date||'').split('-').map(Number);
+ const p=(occurrence||ev.date||'').split('-').map(Number);
  if(p.length===3&&p.every(Number.isFinite)){
   calendarSelected=new Date(p[0],p[1]-1,p[2]);
   calendarCursor=new Date(p[0],p[1]-1,1);

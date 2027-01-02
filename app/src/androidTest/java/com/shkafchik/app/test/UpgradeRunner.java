@@ -91,6 +91,15 @@ public final class UpgradeRunner extends Instrumentation {
         Class<?> receiver = Class.forName("com.shkafchik.app.ReminderReceiver");
         java.lang.reflect.Method next = receiver.getDeclaredMethod("nextReminder", JSONObject.class);
         next.setAccessible(true);
+        java.time.LocalDate start = java.time.LocalDate.now().plusDays(3);
+        JSONObject skips = new JSONObject();
+        for (int i=0; i<5; i++) skips.put(start.plusDays(i).toString(), JSONObject.NULL);
+        JSONObject daily = new JSONObject().put("date", start.toString()).put("repeat","daily")
+            .put("exceptions", skips).put("allDay",true).put("time","18:00").put("reminder",30);
+        long expected = start.plusDays(5).atTime(8,30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        if ((long) next.invoke(null,daily) != expected) throw new AssertionError("Skipped five days");
+        daily.put("until",start.plusDays(5).toString());
+        if ((long) next.invoke(null,daily) != -1) throw new AssertionError("Series cutoff");
         for (String repeat : new String[]{"daily", "weekly", "monthly", "yearly", "none"}) {
             JSONObject event = new JSONObject().put("date", "2000-02-29")
                     .put("time", "09:00").put("repeat", repeat).put("reminder", 1440);
@@ -106,6 +115,51 @@ public final class UpgradeRunner extends Instrumentation {
                     occurrence.get(java.util.Calendar.DAY_OF_MONTH) != 29))
                 throw new AssertionError("Leap day");
         }
+    }
+
+    // Run last on the disposable emulator, with the real Android bridge and receiver.
+    private void checkBackgroundReminder(Activity activity) throws Exception {
+        android.app.NotificationManager nm = activity.getSystemService(android.app.NotificationManager.class);
+        if (!nm.areNotificationsEnabled()) throw new AssertionError("Notifications not granted");
+        execute("""
+            const due=new Date(Math.ceil((Date.now()+15000)/60000)*60000);
+            const time=String(due.getHours()).padStart(2,'0')+':'+String(due.getMinutes()).padStart(2,'0');
+            db.events.push({id:'bg_test',date:dayKey(due),time,title:'Calendar background check',repeat:'daily',reminder:0});
+            const key=dayKey(due);
+            const test={id:'bg_modified',date:key,time,title:'Original occurrence',repeat:'daily',reminder:0};
+            db.events.push(test);
+            await save();
+            test.exceptions={[key]:{date:key,time,title:'Changed occurrence',reminder:0,allDay:false}};
+            window.bgScheduled=await save();
+            """);
+        await("window.bgScheduled===true");
+        CountDownLatch stopped = new CountDownLatch(1);
+        activity.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityStopped(Activity a) { if (a == activity) stopped.countDown(); }
+            public void onActivityCreated(Activity a, Bundle b) {}
+            public void onActivityStarted(Activity a) {}
+            public void onActivityResumed(Activity a) {}
+            public void onActivityPaused(Activity a) {}
+            public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+            public void onActivityDestroyed(Activity a) {}
+        });
+        runOnMainSync(() -> activity.moveTaskToBack(true));
+        if (!stopped.await(10, TimeUnit.SECONDS)) throw new AssertionError("Activity did not stop");
+        long backgroundAt = System.currentTimeMillis();
+        long deadline = SystemClock.elapsedRealtime() + 100000;
+        boolean regular=false, modified=false;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                if (n.getPostTime() < backgroundAt) continue;
+                String title = n.getNotification().extras.getString(android.app.Notification.EXTRA_TITLE);
+                if ("Original occurrence".equals(title)) throw new AssertionError("Replaced alarm was delivered");
+                if ("Calendar background check".equals(title)) regular=true;
+                if ("Changed occurrence".equals(title)) modified=true;
+            }
+            if (regular && modified) { nm.cancelAll(); return; }
+            SystemClock.sleep(500);
+        }
+        throw new AssertionError("No matching notification while in background");
     }
 
     @Override public void onStart() {
@@ -168,6 +222,22 @@ public final class UpgradeRunner extends Instrumentation {
                         verify();
                     }
                 } else if ("interrupt".equals(phase)) {
+                    // Save a manuscript via the actual debounce before the external force-stop.
+                    execute("""
+                        editNote();
+                        $('noteTitle').value='Книга';
+                        textHost.innerHTML=('<p>'+'слово '.repeat(19)+'маяк</p>').repeat(5000);
+                        textHost.dispatchEvent(new Event('input'));
+                        $('paperScroll').scrollTop=$('paperScroll').scrollHeight;
+                        """);
+                    await("editingNote && !editorDirty && db.notes.some(n=>n.title==='Книга' && n.body.endsWith('маяк'))");
+                    execute("""
+                        $('paperScroll').scrollTop=$('paperScroll').scrollHeight;
+                        documentGuide.remember();
+                        window.manuscriptClosed=await finishNote(false);
+                        """);
+                    await("window.manuscriptClosed===true");
+                    await("JSON.parse(localStorage.getItem('paper.position.'+db.notes.find(n=>n.title==='Книга').id))?.y>10000");
                     execute("""
                         const read=idbRequest;
                         idbRequest=async (...args)=>{
@@ -185,6 +255,14 @@ public final class UpgradeRunner extends Instrumentation {
                     SystemClock.sleep(120000);
                     throw new AssertionError("Expected external force-stop");
                 } else if ("restart".equals(phase)) {
+                    execute("viewNote(db.notes.find(n=>n.title==='Книга').id)");
+                    await("db.notes.some(n=>n.title==='Книга' && n.body.endsWith('маяк'))");
+                    await("textHost.children.length===5000");
+                    await("plainTextFromEditor().split(/\\s+/).length===100000");
+                    await("JSON.parse(localStorage.getItem('paper.position.'+editingNote))?.y>10000");
+                    await("$('paperScroll').scrollTop>10000");
+                    execute("window.bookRecovered=await finishNote(false)");
+                    await("window.bookRecovered===true");
                     checkOldRepeats();
                     execute("editNote('n');$('noteTitle').value='Последняя правка';" +
                             "$('noteTitle').dispatchEvent(new Event('input'));");
@@ -209,6 +287,32 @@ public final class UpgradeRunner extends Instrumentation {
                         window.galleryComplete=copy.photos.every(p=>p.data===localStorage.testImage&&!p.mediaKey);
                         """);
                     await("window.galleryComplete===true");
+                    execute("""
+                        window.importingDocuments=true;
+                        editNote();
+                        const photo = await (await fetch(localStorage.testImage)).blob();
+                        await importDocuments([new File([photo],'first.png',{type:'image/png'}),
+                            new File([photo],'second.png',{type:'image/png'}),
+                            new File(['android-check'],'sample.txt',{type:'text/plain'})],false);
+                        if(await finishNote(false))location.reload();
+                        """);
+                    await("!window.importingDocuments && location.hash==='#app' && storageReady && db.notes.some(n=>n.attachments?.some(a=>a.name==='sample.txt'))");
+                    execute("""
+                        const note=db.notes.find(n=>n.attachments?.some(a=>a.name==='sample.txt'));
+                        viewNote(note.id);
+                        window.docText=(await (await documentBytes(note.attachments[2])).text())==='android-check';
+                        window.docPhoto=(await asDataURL(await documentBytes(note.attachments[0])))===localStorage.testImage;
+                        window.bridgeStart=AndroidAPI.startFile('check.txt','text/plain');
+                        window.bridgeWrite=AndroidAPI.fileChunk('YWJj');
+                        AndroidAPI.finishFile('cancel');
+                        """);
+                    await("window.docText===true");
+                    await("window.docPhoto===true");
+                    await("window.bridgeStart===true");
+                    await("window.bridgeWrite===true");
+                    await("textHost.querySelectorAll('figure img').length===2");
+                    await("textHost.querySelector('img').naturalWidth>0");
+                    checkBackgroundReminder(activity);
                 } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);

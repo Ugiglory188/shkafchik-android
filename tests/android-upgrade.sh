@@ -32,6 +32,8 @@ for i in {1..90}; do
   if adb shell run-as "$pkg" ls files/staged.flag 2>/dev/null; then
     adb shell am force-stop "$pkg"
     wait "$worker" || true
+    adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+    adb shell appops set "$pkg" SCHEDULE_EXACT_ALARM allow
     phase restart
     exit 0
   fi

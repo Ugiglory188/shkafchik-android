@@ -1,6 +1,26 @@
+// Android consumes system insets outside the WebView. Measure the remaining controls.
+const homeBar=document.querySelector('.bottom');
+function measureHomeControls(){
+ const root=document.documentElement.style;
+ root.setProperty('--home-bar',homeBar.offsetHeight+'px');
+}
+const homeControlsObserver=new ResizeObserver(measureHomeControls);
+homeControlsObserver.observe(homeBar);
+measureHomeControls();
+
+function cardPreview(n){
+ const text=(n.body||'').trim();
+ if(text)return text;
+ if(n.attachments?.length)return n.attachments[0].name||'Вложение';
+ if(/<img\b/i.test(n.bodyHtml||''))return 'Фотография';
+ if(/<table\b/i.test(n.bodyHtml||''))return 'Таблица';
+ return n.title?.trim()?'':'Пустая заметка';
+}
 function render(){
+ abortHomeGesture?.();
  renderBreadcrumb();
  const {q,folders,notes}=filterHomeEntries();
+ $('folderGrid').classList.toggle('search-results',!!q);
  const foldersHeading=$('foldersHeading').parentElement;
  const notesHeading=$('notesHeading').parentElement;
  $('foldersHeading').textContent=q?'Найденные папки':'Папки и фотографии';
@@ -25,7 +45,7 @@ function render(){
    const f=folderById.get(item.id);if(!f)return '';
    const path=q?folderPath(f.id).map(x=>x.name):[];
    const location=path.length>1?'Главная › '+path.slice(0,-1).map(esc).join(' › '):'Главная';
-   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta">${folderCounts.get(f.id)||0} папок · ${noteCounts.get(f.id)||0} заметок</div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
+   return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta"><span aria-label="Папок: ${folderCounts.get(f.id)||0}">${serviceIcon('folder')}${folderCounts.get(f.id)||0}</span><span aria-label="Заметок: ${noteCounts.get(f.id)||0}">${serviceIcon('note')}${noteCounts.get(f.id)||0}</span></div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
  }).join('');
  if(!q&&!allMode)applyHomePositions();
  observePhotos(photoById);
@@ -34,7 +54,7 @@ function render(){
  $('notesList').innerHTML=notes.map(n=>{
    const path=q?folderPath(n.folderId).map(x=>x.name):[];
    const location=path.length?'Главная › '+path.map(esc).join(' › '):'Главная';
-   return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="background-color:${softNoteColor(n.color)}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc(n.title||'Без названия')}</span><span class="note-preview">${esc(n.body||'Пустая заметка')}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
+   return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="--note-tint:${softNoteColor(n.color)};--note-color:${n.color}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc((n.title||'').trim()||'Без названия')}</span><span class="note-preview">${esc(cardPreview(n))}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
  }).join('');
  const showFolders=folders.length>0||photos.length>0;
  const showNotes=notes.length>0;
@@ -53,7 +73,7 @@ function render(){
   el.addEventListener('touchmove',()=>{moved=true;cancelHold()},{passive:true});
   ['touchend','touchcancel'].forEach(ev=>el.addEventListener(ev,cancelHold,{passive:true}));
   el.addEventListener('contextmenu',e=>{e.preventDefault();if(!layoutEditing){didHold=true;folderMenu(el.dataset.folder)}});
-  el.addEventListener('click',e=>{if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}if(layoutEditing||moved){moved=false;return}currentFolder=el.dataset.folder;allMode=false;render();pushNavigation()});
+  el.addEventListener('click',e=>{if(didHold){didHold=false;e.preventDefault();e.stopPropagation();return}if(layoutEditing||moved){moved=false;return}openHomeFolder(el.dataset.folder)});
  });
  // Photo actions are opened only by long-press on the photo tile.
  // No separate three-dot control is rendered or bound.
@@ -94,13 +114,13 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutCancelButton').hidden=!layoutEditing;
  $('layoutEditToggle').textContent=layoutEditing?'Готово':'Изменить';
  $('layoutEditToggle').title=layoutEditing?'Перетащи папки и фотографии, затем нажми «Готово»':'Изменить расположение папок и фотографий';
- $('layoutModeButton').textContent=layoutEditing?'✓':'↔';
+ $('layoutModeButton').innerHTML=serviceIcon(layoutEditing?'done':'move');
  $('layoutModeButton').setAttribute('aria-label',layoutEditing?'Готово':'Изменить расположение');
  $('layoutModeButton').title=layoutEditing?'Завершить изменение расположения':'Изменить расположение';
  $('layoutModeButton').classList.toggle('active',layoutEditing);
  $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
- if(layoutEditing)bindHomeDrag();
- $('fab').textContent='＋ Создать';$('fab').onclick=()=>showCreateChoices();
+ if(layoutEditing)addFolderResizeGrips();
+ $('fab').onclick=()=>$('createChoiceModal').classList.contains('show')?closeModal('createChoiceModal'):showCreateChoices();
 }
 // Keep one set of gesture handlers, independent of the number of notes.
 function bindNoteList(list){
@@ -135,15 +155,58 @@ function bindNoteList(list){
 }
 bindNoteList($('notesList'));
 
+const servicePaths={
+ done:'M4 12l5 5L20 6',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+ settings:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ folder:'M3 6h7l2 2h9v12H3z M3 11h18',
+ note:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
+ photo:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M16 8h.1',
+ edit:'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4',
+ move:'M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4',
+ color:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z M9 15q0 3 3 3',
+ resize:'M4 10V4h6 M4 4l16 16 M14 20h6v-6',
+ replace:'M4 8h16l-4-4 M20 16H4l4 4',
+ delete:'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
+ bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4',
+ time:'M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2',
+ down:'M12 3v13 M7 11l5 5 5-5 M4 20h16',
+ up:'M12 16V3 M7 8l5-5 5 5 M4 20h16'
+};
+function serviceIcon(name){
+ return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${servicePaths[name]}"/></svg>`;
+}
+$('searchToggle').innerHTML=serviceIcon('search');
+$('settingsBtn').innerHTML=serviceIcon('settings');
+function workspaceList(id,items,run){
+ const list=$(id);
+ list.replaceChildren();
+ for(const [key,title,hint] of items){
+  const button=document.createElement('button');
+  button.className='workspace-row';
+  button.dataset.objectAction=key;
+  if(run)button.onclick=()=>run(key);
+  else button.id='create'+key[0].toUpperCase()+key.slice(1)+'Choice';
+  button.innerHTML=serviceIcon(key)+`<span><b>${title}</b>${hint?'<small>'+hint+'</small>':''}</span>`;
+  list.append(button);
+ }
+}
+workspaceList('creationList',[
+ ['folder','Создать папку','Для заметок и других папок'],
+ ['note','Создать заметку','Записать мысль или важную информацию'],
+ ['photo','Добавить фотографию','Добавить снимок из галереи']
+]);
+for(const [id,key] of Object.entries({exactAlarmBtn:'time',notificationSettingsBtn:'bell',testNotificationBtn:'bell',openTrashSettings:'delete',exportBackupBtn:'down',importBackupBtn:'up'})){
+ $(id).firstElementChild.innerHTML=serviceIcon(key);
+}
+$('deleteNoteConfirmModal').querySelector('.delete-confirm-symbol').innerHTML=serviceIcon('delete');
+
 function showCreateChoices(){openModal('createChoiceModal')}
 
 $('createFolderChoice').onclick=()=>{closeModal('createChoiceModal');editFolder()};
 $('createNoteChoice').onclick=()=>{closeModal('createChoiceModal');editNote()};
 $('createPhotoChoice').onclick=()=>{closeModal('createChoiceModal');photoReplaceTarget=null;$('homePhotoInput').value='';$('homePhotoInput').click()};
 $('cancelCreateChoice').onclick=()=>closeModal('createChoiceModal');
-
-
-function currentHomeOrder(){return db.homeOrder[currentFolder||'root']||[]}
 
 function homeItemSize(el){
  if(el.dataset.photo)return {
@@ -156,10 +219,10 @@ function homeKey(){return currentFolder||'root'}
 function getHomeItems(){
  return [...$('folderGrid').querySelectorAll('[data-layout-item]')].map(el=>({el,key:el.dataset.layoutItem,...homeItemSize(el)}));
 }
-function homeFits(occ,col,row,w,h,ignoreKey=null){
- if(col<1||col+w-1>3||row<1)return false;
+function homeFits(occ,col,row,w,h){
+ if(!Number.isInteger(col)||!Number.isInteger(row)||col<1||col+w-1>3||row<1)return false;
  for(let y=row;y<row+h;y++)for(let x=col;x<col+w;x++){
-  const k=occ[y+':'+x];if(k&&k!==ignoreKey)return false;
+  if(occ[y+':'+x])return false;
  }
  return true;
 }
@@ -191,262 +254,300 @@ function homePositions(items){
  });
  return pos;
 }
-function nearestHomeCell(occ,w,h,fromCol=1,fromRow=1,maxRows=120){
- // Search outward from the displaced object's previous cell, rather than
- // sending every collision back to the top of the grid.
- const candidates=[];
- for(let row=1;row<=maxRows;row++){
-  for(let col=1;col<=4-w;col++){
-   if(!homeFits(occ,col,row,w,h))continue;
-   const distance=Math.abs(col-fromCol)+Math.abs(row-fromRow);
-   candidates.push({col,row,distance});
-  }
- }
- candidates.sort((a,b)=>a.distance-b.distance||a.row-b.row||a.col-b.col);
- return candidates[0]?{col:candidates[0].col,row:candidates[0].row}:{col:1,row:maxRows+1};
-}
-function placeItem(key,col,row){
- const items=getHomeItems();
- const moving=items.find(it=>it.key===key);
- if(!moving)return;
- col=Math.max(1,Math.min(4-moving.w,Math.round(Number(col)||1)));
- row=Math.max(1,Math.round(Number(row)||1));
- const current=homePositions(items),occ={},next={};
- const oldRects=new Map(items.filter(it=>it.key!==key).map(it=>[it.key,it.el.getBoundingClientRect()]));
- // Reserve the requested destination first. Objects in that footprint are
- // moved to the nearest available grid footprint; unrelated positions stay put.
- next[key]={col,row};
- occupyHome(occ,col,row,moving.w,moving.h,key);
- items.filter(it=>it.key!==key).forEach(it=>{
-  const p=current[it.key];
-  if(p&&homeFits(occ,p.col,p.row,it.w,it.h)){
-   next[it.key]={col:p.col,row:p.row};
-   occupyHome(occ,p.col,p.row,it.w,it.h,it.key);
-  }else{
-   const dest=nearestHomeCell(occ,it.w,it.h,p?.col||1,p?.row||1);
-   next[it.key]=dest;
-   occupyHome(occ,dest.col,dest.row,it.w,it.h,it.key);
-  }
- });
- db.homeSlots=db.homeSlots||{};
- db.homeSlots[homeKey()]=next;
- db.homeOrder=db.homeOrder||{};
- db.homeOrder[homeKey()]=items.map(it=>it.key);
- save();
- render();
- // FLIP-style motion for items displaced by the drop.
- const movedItems=getHomeItems();
- movedItems.forEach(it=>{
-  if(it.key===key||!oldRects.has(it.key))return;
-  const before=oldRects.get(it.key),after=it.el.getBoundingClientRect();
-  const dx=before.left-after.left,dy=before.top-after.top;
-  if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
-  it.el.style.transition='none';
-  it.el.style.transform=`translate(${dx}px,${dy}px)`;
-  it.el.getBoundingClientRect();
-  requestAnimationFrame(()=>{
-   it.el.style.transition='transform 240ms cubic-bezier(.2,.75,.25,1)';
-   it.el.style.transform='';
-   setTimeout(()=>{if(it.el.isConnected){it.el.style.transition='';it.el.style.transform=''}},270);
-  });
- });
+function setHomeCell(el,{col,row},w,h){
+ el.style.gridColumn=col+' / span '+w;
+ el.style.gridRow=row+' / span '+h;
 }
 function applyHomePositions(){
- const grid=$('folderGrid'),items=getHomeItems(),pos=homePositions(items);
- grid.style.gridAutoFlow='row';
- items.forEach(it=>{
-  const p=pos[it.key];it.el.style.gridColumn=`${p.col} / span ${it.w}`;
-  it.el.style.gridRow=`${p.row} / span ${it.h}`;
- });
+ if(layoutDraft?.widths.size){
+  for(const el of $('folderGrid').querySelectorAll('[data-folder]')){
+   const width=layoutDraft.widths.get(el.dataset.folder);
+   if(width)el.classList.toggle('wide',width===2);
+  }
+ }
+ const items=getHomeItems();
+ const positions=layoutDraft?.positions||homePositions(items);
+ for(const item of items){
+  if(positions[item.key])setHomeCell(item.el,positions[item.key],item.w,item.h);
+ }
 }
-function persistHomeOrder(){
- const items=getHomeItems(),pos=homePositions(items);
- db.homeSlots=db.homeSlots||{};
- db.homeSlots[homeKey()]=pos;
- db.homeOrder=db.homeOrder||{};
- db.homeOrder[homeKey()]=items.map(it=>it.key);
- save();
+function otherCells(items,key){
+ const occupied={};
+ for(const item of items){
+  if(item.key===key)continue;
+  const {col,row}=layoutDraft.positions[item.key];
+  occupyHome(occupied,col,row,item.w,item.h,item.key);
+ }
+ return occupied;
 }
-function bindHomeDrag(){
+function placeItem(key,col,row,width){
+ if(!layoutDraft||layoutDraft.saving)return false;
+ const items=getHomeItems(),item=items.find(it=>it.key===key);
+ if(!item)return false;
+ const w=width??item.w;
+ if(!homeFits(otherCells(items,key),col,row,w,item.h))return false;
+ layoutDraft.positions[key]={col,row};
+ if(width){
+  layoutDraft.widths.set(item.el.dataset.folder,width);
+  item.el.classList.toggle('wide',width===2);
+ }
+ setHomeCell(item.el,{col,row},w,item.h);
+ return true;
+}
+
+// Retain the last cell slightly beyond its midpoint to absorb finger jitter.
+function snapHomeAxis(value,previous){
+ return Math.abs(value-previous)<.58?previous:Math.round(value);
+}
+function edgeSpeed(top,bottom){
+ const distance=Math.min(top,innerHeight-bottom);
+ const proximity=Math.max(0,Math.min(1,1-distance/76));
+ return (top<innerHeight-bottom?-1:1)*620*proximity*proximity;
+}
+let abortHomeGesture=null;
+function addFolderResizeGrips(){
  const grid=$('folderGrid');
- let active=null,timer=null,dragging=false,resizing=false,pointerId=null,offsetX=0,offsetY=0,ghost=null,preview=null,startX=0,startY=0,resizeStartWidth=1;
- const stopTimer=()=>{if(timer){clearTimeout(timer);timer=null}};
- const removeListeners=()=>{
-  document.removeEventListener('pointermove',onMove,true);
-  document.removeEventListener('pointerup',onUp,true);
-  document.removeEventListener('pointercancel',onCancel,true);
- };
- const clear=()=>{
-  stopTimer();removeListeners();
-  if(active){active.el.classList.remove('dragging','resizing');active.el.style.visibility=''}
-  if(ghost)ghost.remove();
-  if(preview)preview.remove();
-  document.body.classList.remove('home-layout-dragging');
-  ghost=null;preview=null;active=null;dragging=false;resizing=false;pointerId=null;
- };
- const createGhost=(el,r)=>{
-  ghost=el.cloneNode(true);
-  ghost.removeAttribute('data-layout-item');ghost.removeAttribute('data-folder');ghost.removeAttribute('data-photo');
-  ghost.querySelectorAll('button').forEach(b=>b.remove());
-  ghost.querySelectorAll('img').forEach(img=>{img.loading='eager';img.decoding='sync';});
-  if(el.dataset.photo){
-   const ph=db.photos.find(x=>x.id===el.dataset.photo);
-   const img=ghost.querySelector('img');
-   if(img&&ph){displayPhoto(img,ph);img.style.cssText='display:block;width:100%;height:100%;object-fit:cover;pointer-events:none'}
+ for(const el of grid.querySelectorAll('[data-folder]')){
+  const handle=document.createElement('span');
+  handle.className='folder-resize-grip';
+  handle.setAttribute('aria-label','Изменить ширину папки');
+  el.append(handle);
+ }
+}
+function beginHomeGesture(event){
+ const el=event.target.closest('[data-layout-item]');
+ if(!layoutDraft||layoutDraft.saving||!el||abortHomeGesture)return;
+ const touch=event.type==='touchstart';
+ if(touch?event.touches.length!==1:event.pointerType==='touch'||event.button!==0)return;
+ const first=touch?event.touches[0]:event;
+ const grid=$('folderGrid'),key=el.dataset.layoutItem;
+ const origin=layoutDraft.positions[key],size=homeItemSize(el);
+ if(!origin)return;
+ const resize=!!event.target.closest('.folder-resize-grip');
+ const listeners=new AbortController();
+ const listen=(type,fn)=>window.addEventListener(type,fn,{capture:true,passive:false,signal:listeners.signal});
+ let x=first.clientX,y=first.clientY,frame,timer,drag=null;
+ function clear(){
+  clearTimeout(timer);cancelAnimationFrame(frame);listeners.abort();
+  abortHomeGesture=null;
+  if(!drag)return;
+  drag.preview.remove();
+  el.classList.remove('dragging');
+  el.style.transform='';
+  // Keep the viewport anchored if the last tile would shorten the document.
+  grid.style.minHeight=drag.keepHeight;
+ }
+ function update(time,scroll){
+  const d=drag;
+  const dx=x-first.clientX,dy=y-first.clientY;
+  const top=d.rect.top+dy;
+  const speed=resize||!scroll||Math.hypot(dx,dy)<5?0:edgeSpeed(top,top+d.rect.height);
+  if(speed){
+   // Keep empty rows reachable even when dragging the last tile.
+   const bounds=grid.getBoundingClientRect();
+   if(speed>0&&bounds.bottom<innerHeight+d.pitchY){
+    grid.style.minHeight=(bounds.height+2*d.pitchY)+'px';
+   }
+   d.remainder+=speed*Math.min(40,time-d.last)/1000;
+   const step=Math.trunc(d.remainder);
+   d.remainder-=step;
+   if(step)window.scrollBy(0,step);
   }
-  ghost.style.cssText=`position:fixed;z-index:99999;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.9;transform:none;box-shadow:0 12px 30px rgba(0,0,0,.24);border-radius:18px;outline:2px solid rgba(201,71,71,.55);will-change:left,top`;
-  document.body.appendChild(ghost);
-  preview=document.createElement('div');preview.className='layout-drop-preview';
-  grid.appendChild(preview);
- };
- const targetAt=(x,y)=>{
-  const r=grid.getBoundingClientRect(),cs=getComputedStyle(grid);
-  const gap=parseFloat(cs.columnGap)||10,rowGap=parseFloat(cs.rowGap)||10;
-  const cols=3,cellW=(r.width-gap*(cols-1))/cols;
-  const cellH=parseFloat(cs.gridAutoRows)||105;
-  const pitchX=cellW+gap,pitchY=cellH+rowGap;
-  const sz=homeItemSize(active.el);
-  const centerX=x-offsetX+ghost.offsetWidth/2;
-  const centerY=y-offsetY+ghost.offsetHeight/2;
-  let col=Math.floor((centerX-r.left)/pitchX)+1;
-  let row=Math.floor((centerY-r.top)/pitchY)+1;
-  col=Math.max(1,Math.min(cols-sz.w+1,col));row=Math.max(1,row);
-  return {col,row,w:sz.w,h:sz.h};
- };
- const showTarget=target=>{
-  if(!preview||!target)return;
-  preview.style.gridColumn=`${target.col} / span ${target.w}`;
-  preview.style.gridRow=`${target.row} / span ${target.h}`;
- };
- const onMove=e=>{
-  if(!active||e.pointerId!==pointerId)return;
-  if(resizing){
-   e.preventDefault();
-   const dx=e.clientX-startX;
-   const nextWidth=resizeStartWidth===1?(dx>22?2:1):(dx< -22?1:2);
-   active.el.classList.toggle('wide',nextWidth===2);
-   active.el.style.setProperty('--folder-cols',String(nextWidth));
-   active.el.style.gridColumn=`span ${nextWidth}`;
-   active.previewWidth=nextWidth;return;
+  d.last=time;
+  const shift=d.gridTop-grid.getBoundingClientRect().top;
+  if(resize){
+   d.w=size.w===1?(dx>22?2:1):(dx< -22?1:2);
+  }else{
+   el.style.transform='translate3d('+dx+'px,'+(dy+shift)+'px,0)';
+   d.col=snapHomeAxis(origin.col+dx/d.pitchX,d.col);
+   d.row=snapHomeAxis(origin.row+(dy+shift)/d.pitchY,d.row);
   }
-  if(!dragging){
-   // Ignore tiny touch jitter while the long-press timer is running.
-   if(Math.hypot(e.clientX-startX,e.clientY-startY)>34){stopTimer();clear()}
+  if(d.col===d.lastCol&&d.row===d.lastRow&&d.w===d.lastWidth)return;
+  d.lastCol=d.col;d.lastRow=d.row;d.lastWidth=d.w;
+  d.valid=homeFits(d.occupied,d.col,d.row,d.w,size.h);
+  d.preview.hidden=!d.valid;
+  if(d.valid)setHomeCell(d.preview,d,d.w,size.h);
+ }
+ function tick(time){
+  update(time,true);
+  frame=requestAnimationFrame(tick);
+ }
+ function start(){
+  if(!el.isConnected||!layoutDraft)return clear();
+  const css=getComputedStyle(grid);
+  const preview=document.createElement('div');
+  preview.className='layout-drop-preview';
+  drag={...origin,keepHeight:grid.style.minHeight,w:size.w,occupied:otherCells(getHomeItems(),key),preview,
+   rect:el.getBoundingClientRect(),gridTop:grid.getBoundingClientRect().top,
+   pitchX:parseFloat(css.gridTemplateColumns)+parseFloat(css.columnGap),
+   pitchY:parseFloat(css.gridAutoRows)+parseFloat(css.rowGap),
+   last:performance.now(),remainder:0};
+  if(!resize)el.classList.add('dragging');
+  grid.append(preview);
+  update(drag.last,false);
+  frame=requestAnimationFrame(tick);
+ }
+ function point(e){
+  return touch?Array.from(e.changedTouches).find(t=>t.identifier===first.identifier):
+   e.pointerId===first.pointerId?e:null;
+ }
+ function move(e){
+  const p=point(e);if(!p)return;
+  x=p.clientX;y=p.clientY;
+  if(!drag){
+   if(Math.hypot(x-first.clientX,y-first.clientY)>8)clear();
    return;
   }
+  if(!e.cancelable&&touch)return clear();
   e.preventDefault();
-  ghost.style.left=(e.clientX-offsetX)+'px';ghost.style.top=(e.clientY-offsetY)+'px';
-  active.target=targetAt(e.clientX,e.clientY);showTarget(active.target);
- };
- const onUp=e=>{
-  if(!active||e.pointerId!==pointerId)return;
-  e.preventDefault();stopTimer();
-  const key=active.key,target=active.target,wasDragging=dragging,wasResizing=resizing,previewWidth=active.previewWidth;
-  const oldPos=homePositions(getHomeItems())[key];
-  if(wasResizing&&previewWidth){const folder=db.folders.find(x=>x.id===active.el.dataset.folder);if(folder){folder.tileWidth=previewWidth;save()}}
-  clear();
-  if(wasDragging&&target)placeItem(key,target.col,target.row);
-  else if(wasResizing&&previewWidth){if(oldPos)placeItem(key,oldPos.col,oldPos.row);else render()}
- };
- const onCancel=()=>clear();
- grid.querySelectorAll('[data-layout-item]').forEach(el=>{
-  if(el.dataset.dragBound==='launcher-v3'||el.dataset.dragBound==='launcher-v4')return;
-  el.dataset.dragBound='launcher-v4';
-  el.addEventListener('contextmenu',e=>{if(layoutEditing){e.preventDefault();e.stopPropagation()}});
-  el.addEventListener('pointerdown',e=>{
-   if(!layoutEditing||e.target.closest('button'))return;
-   if(e.pointerType==='mouse'&&e.button!==0)return;
+ }
+ function end(e){
+  const p=point(e);if(!p)return;
+  if(drag){
    e.preventDefault();
-   const r=el.getBoundingClientRect(),isFolder=!!el.dataset.folder;
-   const folder=db.folders.find(x=>x.id===el.dataset.folder),currentWidth=folder&&Number(folder.tileWidth||1)===2?2:1;
-   const onResizeEdge=isFolder&&e.clientX>=r.right-26;
-   active={el,key:el.dataset.layoutItem,target:null};
-   pointerId=e.pointerId;offsetX=e.clientX-r.left;offsetY=e.clientY-r.top;startX=e.clientX;startY=e.clientY;
-   if(onResizeEdge){resizing=true;resizeStartWidth=currentWidth;el.classList.add('resizing')}
-   document.addEventListener('pointermove',onMove,true);
-   document.addEventListener('pointerup',onUp,true);
-   document.addEventListener('pointercancel',onCancel,true);
-   if(resizing)return;
-   timer=setTimeout(()=>{
-    timer=null;if(!active)return;
-    dragging=true;document.body.classList.add('home-layout-dragging');
-    el.classList.add('dragging');el.style.visibility='hidden';
-    createGhost(el,r);active.target=targetAt(startX,startY);showTarget(active.target);
-   },380);
-  },{passive:false});
- });
+   x=p.clientX;y=p.clientY;
+   update(performance.now(),false);
+   if(drag.valid&&placeItem(key,drag.col,drag.row,resize?drag.w:undefined)){
+    drag.keepHeight=Math.max(0,innerHeight-grid.getBoundingClientRect().top)+'px';
+   }
+  }
+  clear();
+ }
+ abortHomeGesture=clear;
+ listen(touch?'touchmove':'pointermove',move);
+ listen(touch?'touchend':'pointerup',end);
+ listen(touch?'touchcancel':'pointercancel',clear);
+ listen('blur',clear);
+ listen('pagehide',clear);
+ listen('resize',clear);
+ listen('touchstart',clear);
+ if(resize)start();
+ else timer=setTimeout(start,280);
 }
+$('folderGrid').addEventListener('touchstart',beginHomeGesture,{passive:true});
+$('folderGrid').addEventListener('pointerdown',beginHomeGesture);
+$('folderGrid').addEventListener('dragstart',e=>{if(layoutEditing)e.preventDefault()});
+
 let objectActionType=null,objectActionId=null;
 function openObjectActions(type,id){
  if(layoutEditing)return;
  objectActionType=type;objectActionId=id;
- const isPhoto=type==='photo';
- const item=isPhoto?db.photos.find(x=>x.id===id):db.notes.find(x=>x.id===id);
+ const folder=type==='folder',photo=type==='photo';
+ const item=(folder?db.folders:photo?db.photos:db.notes).find(x=>x.id===id);
  if(!item)return;
- const linked=isPhoto?db.notes.find(n=>n.id===item.noteId):item;
- const iconEl=$('objectActionIcon');
- iconEl.style.background=isPhoto?'#e9eef7':'#edf1e9';
- iconEl.style.color='#555';
- if(isPhoto){iconEl.innerHTML='';const thumb=document.createElement('img');displayPhoto(thumb,item);thumb.alt='';iconEl.appendChild(thumb)}
- else iconEl.textContent='📝';
- $('objectActionName').textContent=isPhoto?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
- $('objectActionCaption').textContent=isPhoto?'Действия с фотографией':'Действия с заметкой';
- const actions=isPhoto?[
-  ['✏️','Редактировать заметку','Открыть связанную заметку','edit'],
-  ['🔀','Переместить','Изменить расположение','move'],
-  ['▧','Изменить размер','Выбрать размер фотографии','resize'],
-  ['🗑️','Фото и заметку в корзину','Восстановить можно в течение 30 дней','delete']
- ]:[
-  ['✏️','Редактировать заметку','Изменить содержимое','edit'],
-  ['🔀','Переместить','Выбрать папку','move'],
-  ['🎨','Изменить цвет','Выбрать цвет заметки','color'],
-  ['🗑️','Удалить','Переместить заметку в корзину','delete']
+ const linked=photo&&db.notes.find(n=>n.id===item.noteId);
+ const icon=$('objectActionIcon');
+ icon.style.background=folder?item.color+'22':'var(--line)';
+ if(photo){
+  const thumb=document.createElement('img');thumb.alt='';displayPhoto(thumb,item);icon.replaceChildren(thumb);
+ }else if(folder)icon.textContent=item.icon;
+ else icon.innerHTML=serviceIcon('note');
+ $('objectActionName').textContent=folder?item.name:photo?(linked?.title||item.name||'Фотография'):(item.title||'Без названия');
+ $('objectActionCaption').textContent=folder?'Папка':photo?'Фотография':'Заметка';
+ const actions=[
+  ['edit','Редактировать',photo?'Открыть связанную заметку':''],
+  ['move','Переместить',photo?'Изменить расположение':'Выбрать папку'],
+  photo?['resize','Размер']:['color',folder?'Цвет и иконка':'Цвет']
  ];
- $('objectActionList').innerHTML=actions.map(([icon,title,sub,action])=>`<button class="folder-action-option ${action==='delete'?'folder-action-delete':''}" data-object-action="${action}"><span class="folder-action-emoji">${icon}</span><span><b>${title}</b><small>${sub}</small></span><span class="folder-action-arrow">›</span></button>`).join('');
- $('objectActionList').querySelectorAll('[data-object-action]').forEach(b=>b.onclick=()=>runObjectAction(b.dataset.objectAction));
- openModal('objectActionsModal');
+ if(photo)actions.push(['replace','Заменить']);
+ actions.push(['delete','Удалить',photo?'Фото и заметку в корзину':'']);
+ workspaceList('objectActionList',actions,runObjectAction);
+ applyLanguage();openModal('objectActionsModal');
 }
 function runObjectAction(action){
  const type=objectActionType,id=objectActionId;
  const photo=type==='photo'?db.photos.find(p=>p.id===id):null;
  const note=type==='note'?db.notes.find(n=>n.id===id):(photo?db.notes.find(n=>n.id===photo.noteId):null);
  closeModal('objectActionsModal');
+ if(type==='folder'){
+  if(action==='move')openMoveDialog(type,id);
+  if(action==='delete'){editingFolder=id;openModal('confirmModal')}
+  if(action==='edit'||action==='color'){
+   editFolder(id);
+   if(action==='color')$('iconTabs').scrollIntoView({block:'nearest'});
+  }
+  return;
+ }
  if(!note&&!photo)return;
+ if(action==='replace'){photoReplaceTarget=id;$('homePhotoInput').value='';$('homePhotoInput').click();return}
  if(action==='edit'){if(note)viewNote(note.id);return}
  if(action==='move'){
   if(type==='note'){openMoveDialog('note',id);return}
-  if(photo){activePhotoId=id;currentFolder=photo.parentId??null;layoutEditing=true;render();toast('Перемести фотографию пальцем по сетке и нажми «Готово»')}return;
+  if(photo){activePhotoId=id;currentFolder=photo.parentId??null;startLayoutEditing()}return;
  }
- if(action==='color'&&note){editNote(note.id);openNoteColorPicker('note',note.color||'#B7DDBB');return}
+ if(action==='color'&&note){openNoteColorPicker('workspaceNote',note.color||'#B7DDBB');return}
  if(action==='resize'&&photo){openPhotoActions(id);return}
  if(action==='delete'){
   if(type==='note'){confirmNoteRemoval(id);return}
+  if(note)return confirmNoteRemoval(note.id);
   if(photo)return trashPhoto(photo.id);
  }
 }
 
+function setLayoutMode(active){
+ layoutEditing=active;
+ for(const control of document.querySelectorAll('#breadcrumb,#searchBar,#searchToggle,#settingsBtn,#notesList,#fab,.bottom')){
+  control.inert=layoutEditing;
+ }
+ render();
+}
 function startLayoutEditing(){
- if(layoutEditing)return;
- layoutBeforeSnapshot={
-  homeSlots:JSON.parse(JSON.stringify(db.homeSlots||{})),
-  homeOrder:JSON.parse(JSON.stringify(db.homeOrder||{})),
-  folderWidths:db.folders.map(f=>[f.id,f.tileWidth||1]),
-  photoSizes:db.photos.map(p=>[p.id,p.size||1])
- };
- layoutEditing=true;render();toast('Перетаскивай объекты и нажми «Готово»');
+ if(layoutEditing||!storageReady)return;
+ if(allMode||$('searchInput').value.trim()||$('musicScreen').classList.contains('visible')||$('calendarScreen').classList.contains('visible')){
+  toast('Открой папку или главный экран без поиска');return;
+ }
+ setLayoutMode(true);
+ layoutDraft={positions:homePositions(getHomeItems()),widths:new Map(),saving:false};
+ toast('Удерживай объект и перетаскивай. Для сохранения нажми «Готово»');
 }
-function finishLayoutEditing(){
- if(!layoutEditing)return;
- layoutEditing=false;layoutBeforeSnapshot=null;persistHomeOrder();render();toast('Расположение сохранено');
+function leaveLayout(){
+ abortHomeGesture?.();
+ layoutDraft=null;
+ $('folderGrid').style.minHeight='';
+ closeModal('layoutCancelConfirmModal');
+ setLayoutMode(false);
 }
-function requestCancelLayoutEditing(){if(layoutEditing)openModal('layoutCancelConfirmModal')}
+async function finishLayoutEditing(){
+ if(!layoutDraft||layoutDraft.saving)return;
+ abortHomeGesture?.();
+ layoutDraft.saving=true;
+ const key=homeKey(),slots=db.homeSlots,order=db.homeOrder;
+ const originals=[];
+ for(const folder of db.folders){
+  if(!layoutDraft.widths.has(folder.id))continue;
+  originals.push([folder,folder.tileWidth]);
+  folder.tileWidth=layoutDraft.widths.get(folder.id);
+ }
+ db.homeSlots={...slots,[key]:{...slots?.[key],...layoutDraft.positions}};
+ db.homeOrder={...order,[key]:getHomeItems().map(item=>item.key)};
+ let saved=false;
+ try{saved=await save()}catch(e){console.error('Layout save failed',e)}
+ if(!saved){
+  db.homeSlots=slots;db.homeOrder=order;
+  for(const [folder,width] of originals){
+   if(width===undefined)delete folder.tileWidth;
+   else folder.tileWidth=width;
+  }
+  layoutDraft.saving=false;
+  toast('Не удалось сохранить расположение. Повтори попытку');return;
+ }
+ leaveLayout();toast('Расположение сохранено');
+}
+function requestCancelLayoutEditing(){
+ if(!layoutDraft||layoutDraft.saving)return;
+ abortHomeGesture?.();
+ openModal('layoutCancelConfirmModal');
+}
 function cancelLayoutEditing(){
- if(!layoutBeforeSnapshot){layoutEditing=false;render();return}
- db.homeSlots=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeSlots));
- db.homeOrder=JSON.parse(JSON.stringify(layoutBeforeSnapshot.homeOrder));
- layoutBeforeSnapshot.folderWidths.forEach(([id,width])=>{const f=db.folders.find(x=>x.id===id);if(f)f.tileWidth=width});
- layoutBeforeSnapshot.photoSizes.forEach(([id,size])=>{const p=db.photos.find(x=>x.id===id);if(p)p.size=size});
- layoutEditing=false;layoutBeforeSnapshot=null;save();closeModal('layoutCancelConfirmModal');render();toast('Исходное расположение восстановлено');
+ if(!layoutDraft||layoutDraft.saving)return;
+ leaveLayout();toast('Исходное расположение восстановлено');
+}
+function handleLayoutBack(){
+ if(!layoutEditing)return false;
+ if(abortHomeGesture)abortHomeGesture();
+ else if($('layoutCancelConfirmModal').classList.contains('show'))closeModal('layoutCancelConfirmModal');
+ else requestCancelLayoutEditing();
+ return true;
 }
 $('layoutModeButton').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();
 $('layoutEditToggle').onclick=()=>layoutEditing?finishLayoutEditing():startLayoutEditing();

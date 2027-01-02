@@ -2,6 +2,11 @@ name: Build Shkafchik APK
 
 on:
   workflow_dispatch:
+    inputs:
+      previous_run:
+        description: Previous signed APK run ID for certificate comparison
+        required: false
+        type: string
   push:
     branches: [main]
 
@@ -10,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,6 +51,23 @@ jobs:
           test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/shkafchik-release.jks"
           KEYSTORE_PATH="$RUNNER_TEMP/shkafchik-release.jks" gradle :app:assembleDebug --no-daemon
+
+      - name: Verify APK and compare signing certificates
+        if: inputs.previous_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_RUN: ${{ inputs.previous_run }}
+        run: |
+          set -euo pipefail
+          [[ "$PREVIOUS_RUN" =~ ^[0-9]+$ ]]
+          gh run download "$PREVIOUS_RUN" -n shkafchik-signed-debug-apk -D "$RUNNER_TEMP/previous"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          for file in "$RUNNER_TEMP/previous/app-debug.apk" "$apk"; do
+            "${tools%/*}/aapt" dump badging "$file" | sed -n '1p'
+            "$tools" verify --print-certs "$file" | grep 'certificate SHA-256 digest:' > "$file.sha256"
+          done
+          diff "$RUNNER_TEMP/previous/app-debug.apk.sha256" "$apk.sha256"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

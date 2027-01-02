@@ -15,7 +15,7 @@ function convertTypedMarkerToList(ordered,startNumber=1){
  if(prev && prev.tagName===listTag)list=prev;
  else{
    list=document.createElement(listTag);
-   if(ordered)list.setAttribute('start',String(Math.max(1,startNumber||1)));
+   if(ordered)list.setAttribute('start',String(Number.isInteger(startNumber)?startNumber:1));
    block.parentNode.insertBefore(list,block);
  }
  const li=document.createElement('li');
@@ -29,16 +29,16 @@ function convertTypedMarkerToList(ordered,startNumber=1){
  const r=document.createRange();r.selectNodeContents(li);r.collapse(false);
  sel.removeAllRanges();sel.addRange(r);savedEditorRange=r.cloneRange();
 }
-$('noteEditor').addEventListener('input',()=>{
+$('noteEditor').addEventListener('input',e=>{
  rememberEditorSelection();
  // Markdown-like shortcuts: "1. " starts an ordered list; "- " or "* " starts bullets.
  const sel=window.getSelection();
  if(sel && sel.rangeCount){
    const r=sel.getRangeAt(0), node=r.startContainer, offset=r.startOffset;
-   if(node.nodeType===Node.TEXT_NODE && offset===node.textContent.length){
-     const prefix=node.textContent.slice(0,offset);
+   if(node.nodeType===Node.TEXT_NODE && offset===node.length && offset>0 && /\s/.test(node.substringData(offset-1,1))){
+     const prefix=node.substringData(Math.max(0,offset-64),Math.min(64,offset));
      const match=prefix.match(/(^|\n)(\s*)(\d+\.|[-*])\s$/);
-     if(match){
+     if(match&&!e.isComposing&&!node.parentElement.closest('li,.check-row')){
        const marker=match[0];
        node.deleteData(offset-marker.length,marker.length);
        const ordered=/\d+\.$/.test(match[3]);
@@ -94,20 +94,22 @@ function nudgeCaretIntoView(){
  const el=node?(node.nodeType===Node.ELEMENT_NODE?node:node.parentElement):null;
  const line=el?.closest?.('p,li,div,h1,h2,h3,blockquote')||el;
  const lineRect=line&&editor.contains(line)?line.getBoundingClientRect():null;
- const er=editor.getBoundingClientRect(),vv=window.visualViewport;
+ const scroller=$('paperScroll');
+ const er=scroller.getBoundingClientRect(),vv=window.visualViewport;
  const visibleBottom=Math.min(er.bottom,vv?vv.offsetTop+vv.height:window.innerHeight)-24;
  const visibleTop=Math.max(er.top,vv?vv.offsetTop:0)+14;
- if(!caret||(!caret.height&&!caret.width))caret=lineRect;
- if(!caret)return;
+ if(!caret||(!caret.height&&!caret.width))caret=line===editor?null:lineRect;
+ if(!caret||(!caret.height&&!caret.width))return;
  if(caret.bottom>visibleBottom){
-  editor.scrollTop+=caret.bottom-visibleBottom+20;
+  scroller.scrollTop+=caret.bottom-visibleBottom+20;
  }else if(caret.top<visibleTop){
-  editor.scrollTop-=visibleTop-caret.top+14;
+  scroller.scrollTop-=visibleTop-caret.top+14;
  }
 }
+let caretFrame=0;
 function scheduleCaretFollow(){
- requestAnimationFrame(()=>requestAnimationFrame(nudgeCaretIntoView));
- setTimeout(nudgeCaretIntoView,45);
+ if(caretFrame)return;
+ caretFrame=requestAnimationFrame(()=>{caretFrame=0;nudgeCaretIntoView()});
 }
 const noteEditor=$('noteEditor');
 if(noteEditor){
@@ -140,7 +142,7 @@ document.addEventListener('selectionchange',()=>{
 document.addEventListener('focusout',e=>{if(e.target.closest?.('#noteModal'))setTimeout(keepNoteEditorAboveKeyboard,120)});
 
 $('noteEditor').addEventListener('click',e=>{
- if(e.target.tagName==='IMG'){
+ if(e.target.tagName==='IMG'&&!$('noteModal').classList.contains('reading')){
    if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
    selectedEditorImage=e.target;selectedEditorImage.classList.add('selected-image');
    updateImageControls();
@@ -149,6 +151,7 @@ $('noteEditor').addEventListener('click',e=>{
  }
  rememberEditorSelection();
 });
+$('imageSize').onpointerdown=()=>textHistory.before();
 $('imageSize').oninput=e=>{
  if(selectedEditorImage){
    selectedEditorImage.style.width=e.target.value+'%';
@@ -157,44 +160,6 @@ $('imageSize').oninput=e=>{
    scheduleAutoSave();
  }
 };
-document.querySelectorAll('#editorToolbar [data-cmd]').forEach(b=>{
- b.addEventListener('mousedown',e=>e.preventDefault());
- b.onclick=()=>{
-   restoreEditorSelection();
-   document.execCommand(b.dataset.cmd,false,null);
-   rememberEditorSelection();scheduleAutoSave();
- };
-});
-function currentEditorBlock(){
- const sel=window.getSelection();
- if(!sel || !sel.rangeCount)return null;
- let el=sel.getRangeAt(0).startContainer;
- if(el.nodeType===Node.TEXT_NODE)el=el.parentElement;
- return el && el.closest('#noteEditor p,#noteEditor h1,#noteEditor h2,#noteEditor h3,#noteEditor div,#noteEditor li');
-}
-function applyBlockFormat(tag){
- restoreEditorSelection();
- const block=currentEditorBlock();
- if(!block){scheduleAutoSave();return}
- // Keep list item semantics intact so numbering never restarts at every row.
- if(block.tagName==='LI'){
-   if(tag==='h2'){block.style.fontSize='1.35em';block.style.fontWeight='700'}
-   else if(tag==='h3'){block.style.fontSize='1.15em';block.style.fontWeight='650'}
-   else{block.style.fontSize='';block.style.fontWeight=''}
- }else{
-   const target=tag==='p'?'p':tag;
-   if(block.tagName.toLowerCase()!==target){
-     const replacement=document.createElement(target);
-     while(block.firstChild)replacement.appendChild(block.firstChild);
-     block.replaceWith(replacement);
-     const sel=window.getSelection(),r=document.createRange();
-     r.selectNodeContents(replacement);r.collapse(false);
-     sel.removeAllRanges();sel.addRange(r);
-   }
- }
- rememberEditorSelection();scheduleAutoSave();
-}
-$('blockFormat').onchange=e=>applyBlockFormat(e.target.value);
 function makeChecklistRow(){
  const row=document.createElement('div');row.className='check-row';
  const box=document.createElement('input');box.type='checkbox';box.setAttribute('contenteditable','false');
@@ -208,86 +173,3 @@ function focusChecklistText(text){
  sel.removeAllRanges();sel.addRange(range);
  $('noteEditor').focus();rememberEditorSelection();
 }
-$('checklistBtn').onclick=()=>{
- const editor=$('noteEditor');restoreEditorSelection();
- const sel=window.getSelection();
- let current=sel&&sel.rangeCount?sel.getRangeAt(0).startContainer:null;
- let node=current&&current.nodeType===Node.TEXT_NODE?current.parentElement:current;
- const currentRow=node&&node.closest?node.closest('.check-row'):null;
- const row=makeChecklistRow();
- if(currentRow&&editor.contains(currentRow)){
-   currentRow.insertAdjacentElement('afterend',row);
- }else{
-   const range=sel&&sel.rangeCount?sel.getRangeAt(0):null;
-   if(range&&editor.contains(range.startContainer)){
-     range.deleteContents();range.insertNode(row);
-   }else editor.append(row);
- }
- focusChecklistText(row.querySelector('.check-text'));scheduleAutoSave();
-};
-// Enter creates the next checkbox row; Shift+Enter adds a line within the same item.
-$('noteEditor').addEventListener('keydown',e=>{
- if(e.key!=='Enter')return;
- const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
- let node=sel.getRangeAt(0).startContainer;
- if(node.nodeType===Node.TEXT_NODE)node=node.parentElement;
- const text=node&&node.closest?node.closest('.check-text'):null;
- if(!text||!$('noteEditor').contains(text))return;
- e.preventDefault();
- if(e.shiftKey){
-   document.execCommand('insertLineBreak',false,null);
-   rememberEditorSelection();scheduleAutoSave();return;
- }
- const row=text.closest('.check-row'),next=makeChecklistRow();
- row.insertAdjacentElement('afterend',next);
- focusChecklistText(next.querySelector('.check-text'));scheduleAutoSave();
-});
-function insertImageFile(file){
- if(!file)return;
- if(!file.type.startsWith('image/')){toast('Это не изображение');return}
- if(file.size>15*1024*1024){toast('Фото слишком большое (максимум 15 МБ)');return}
- const reader=new FileReader();
- pendingFiles++;
- reader.onload=()=>{
-   const source=reader.result,image=new Image();
-   image.onload=()=>{
-     pendingFiles--;
-     const maxSide=1800,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
-     const canvas=document.createElement('canvas');
-     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-     const dataUrl=file.type==='image/png'?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',0.84);
-     const editor=$('noteEditor');editor.focus();
-     const img=document.createElement('img');img.src=dataUrl;img.alt=file.name;img.style.width='100%';
-     let range=null;const sel=window.getSelection();
-     if(savedEditorRange && editor.contains(savedEditorRange.startContainer))range=savedEditorRange.cloneRange();
-     else if(sel && sel.rangeCount && editor.contains(sel.anchorNode))range=sel.getRangeAt(0).cloneRange();
-     if(range){
-       range.deleteContents();range.insertNode(img);
-       const after=document.createElement('div');after.appendChild(document.createElement('br'));img.after(after);
-       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
-       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
-     }else{
-       editor.appendChild(img);
-       const after=document.createElement('div');after.appendChild(document.createElement('br'));editor.appendChild(after);
-       const nextRange=document.createRange();nextRange.setStart(after,0);nextRange.collapse(true);
-       if(sel){sel.removeAllRanges();sel.addRange(nextRange)}savedEditorRange=nextRange.cloneRange();
-     }
-     if(selectedEditorImage)selectedEditorImage.classList.remove('selected-image');
-     selectedEditorImage=img;img.classList.add('selected-image');
-     updateImageControls();scheduleAutoSave();toast('Фотография вставлена в текст');
-   };
-   image.onerror=()=>{pendingFiles--;toast('Не удалось обработать фотографию')};image.src=source;
- };
- reader.onerror=reader.onabort=()=>{pendingFiles--;toast('Не удалось прочитать фотографию')};reader.readAsDataURL(file);
-}
-$('imageBtn').onclick=()=>{
- rememberEditorSelection();
- $('imageInput').click();
-};
-$('imageInput').onchange=e=>{
- const file=e.target.files && e.target.files[0];
- e.target.value='';
- insertImageFile(file);
-};

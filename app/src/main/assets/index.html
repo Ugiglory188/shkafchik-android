@@ -7,14 +7,14 @@
 <title>Шкафчик</title>
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="home-active">
 <div class="app">
 <header>
- <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="sub">Всё важное — в одном месте</div><div class="header-version" id="appVersion">Версия приложения</div></div></div>
+ <div class="brand"><div class="brand-mark"><img src="brand-logo.png" alt="Логотип Шкафчика"></div><div><h1>Шкафчик</h1><div class="header-version" id="appVersion">Версия приложения</div></div></div>
  <div class="row" style="gap:8px">
-  <button type="button" id="layoutModeButton" class="layout-mode-header-btn">↔ Изменить расположение</button>
-  <button class="icon-btn" id="searchToggle" aria-label="Поиск">⌕</button>
-  <button class="icon-btn" id="settingsBtn" aria-label="Настройки">⚙</button>
+  <button type="button" id="layoutModeButton" class="layout-mode-header-btn"></button>
+  <button class="icon-btn" id="searchToggle" aria-label="Поиск"></button>
+  <button class="icon-btn" id="settingsBtn" aria-label="Настройки"></button>
  </div>
 </header>
 <div class="search hidden" id="searchBar">
@@ -27,7 +27,6 @@
   </div>
  </div>
 </div>
-<div id="locationBanner" class="location-banner hidden"></div>
 <div class="breadcrumb" id="breadcrumb"></div>
 <div class="section-head home-section-head"><h2 id="foldersHeading">Папки и фотографии</h2><div class="layout-heading-actions"><button type="button" id="layoutCancelButton" class="layout-heading-cancel" hidden>Отмена</button><button type="button" id="layoutDoneButton" class="layout-heading-done" hidden>Готово</button></div></div>
 <div class="folder-grid" id="folderGrid"></div>
@@ -43,29 +42,84 @@
 <div class="notes" id="notesList"></div>
 
 </div>
-<button class="fab" id="fab">＋ Создать</button>
-<nav class="bottom">
- <button class="nav active" id="homeNav"><b class="launch-home-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 15.2 15.5 5l12 10.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.7 13.4v15.1h17.6V13.4M12 28.5v-8h6.8v8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="m3.5 15.2 4-3.4" stroke="#D66B65" stroke-width="2.5" stroke-linecap="round"/></svg></b>Главная</button>
- <button class="nav" id="musicNav"><b class="launch-music-icon" aria-hidden="true"><svg viewBox="0 0 31 34" width="31" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.8 20.4V7.1l12.1-2.5v16.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.8 10.4 25.9 7.9" stroke="#D66B65" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="9.4" cy="24.2" rx="4.2" ry="3.2" transform="rotate(-18 9.4 24.2)" stroke="currentColor" stroke-width="2.1"/><ellipse cx="21.7" cy="22.1" rx="4.2" ry="3.2" transform="rotate(-18 21.7 22.1)" stroke="currentColor" stroke-width="2.1"/><path d="M13.8 20.4c-1.3-.9-2.8-1.1-4.4-.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></b>Музыка</button>
- <button class="nav" id="calendarNav"><b class="launch-calendar-icon" id="calendarNavDate"><span id="calendarNavDay">7</span><small id="calendarNavMonth">НОЯ</small></b>Календарь</button>
+<nav class="bottom" aria-label="Навигация">
+ <div class="tab-strip">
+  <button class="nav active" id="homeNav" aria-current="page">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3l8.5 7.5V20a1 1 0 0 1-1 1H15v-7H9v7H4.5a1 1 0 0 1-1-1Z"/></svg>Главная
+  </button>
+  <button class="nav" id="musicNav">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg>Музыка
+  </button>
+  <button class="nav" id="calendarNav">
+   <svg id="calendarNavDate" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M7.5 2.5v4m9-4v4"/><text id="calendarNavDay" x="12" y="13.8" text-anchor="middle"></text><text id="calendarNavMonth" x="12" y="19.5" text-anchor="middle"></text></svg>Календарь
+  </button>
+ </div>
+ <button class="fab" id="fab" aria-label="Создать" aria-controls="createChoiceModal" aria-expanded="false">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+ </button>
 </nav>
 <div id="musicScreen" class="music-screen" aria-live="polite"><div class="music-placeholder">В разработке</div></div>
-<div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><div><h2 id="calendarMonth"></h2><small>Заметки и события</small></div><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
-<div class="modal-wrap" id="calendarNoteFolderModal"><div class="modal">
+<div id="calendarScreen" class="calendar-screen"><div class="calendar-panel"><div class="calendar-top"><h2 id="calendarMonth" aria-live="polite"></h2><button id="calendarToday">Сегодня</button><button id="calendarPrev" aria-label="Предыдущий месяц">‹</button><button id="calendarNext" aria-label="Следующий месяц">›</button></div><div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div id="calendarDays" class="calendar-days"></div><div id="calendarDayNotes" class="calendar-day-notes"><div class="empty">Выбери день, чтобы посмотреть заметки и события</div></div><button class="primary calendar-add-event" id="addCalendarEvent">＋ Добавить событие</button><button class="secondary calendar-add-note" id="addCalendarNote">＋ Добавить заметку</button></div></div>
+<section id="dayPage" class="calendar-screen" aria-label="Страница дня">
+ <div class="day-bar">
+  <button id="dayBack" aria-label="Назад в календарь"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <span id="dayCompact"></span>
+  <button id="dayCreate" aria-label="Добавить событие"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+ </div>
+ <div id="dayScroll">
+  <div class="day-body">
+   <div id="dayHero">
+    <button id="dayPrev" aria-label="Предыдущий день"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <div id="dayHeading" aria-live="polite">
+     <span id="dayMonth"></span>
+     <strong id="dayNumber"></strong>
+     <span id="dayWeek"></span>
+    </div>
+    <button id="dayNext" aria-label="Следующий день"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+   </div>
+   <div id="dayCards"></div>
+   <div id="dayNotes" class="calendar-notes">
+    <div class="day-note-actions">
+     <button id="newDayNote">＋ Создать заметку</button>
+     <button id="linkDayNote">Привязать</button>
+    </div>
+    <div id="manualGroup"><h3>Привязанные заметки</h3><div id="manualNotes" class="notes"></div></div>
+    <details id="createdGroup" open>
+     <summary>Созданные в этот день</summary>
+     <div id="createdNotes" class="notes"></div>
+    </details>
+   </div>
+  </div>
+ </div>
+</section>
+<div class="modal-wrap workspace calendar-notes" id="linkNoteModal"><div class="modal">
+ <h3>Привязать заметку</h3>
+ <input id="linkSearch" type="search" placeholder="Поиск по названию и тексту" aria-label="Поиск заметки">
+ <select id="linkFolder" aria-label="Папка"></select>
+ <div id="linkResults" class="notes"></div>
+ <button class="secondary" data-close="linkNoteModal">Отмена</button>
+</div></div>
+<div class="modal-wrap workspace" id="calendarNoteFolderModal"><div class="modal">
  <h3>Куда сохранить заметку?</h3>
  <p class="calendar-note-folder-hint">Выбери папку. Если ничего не выбирать, заметка сохранится на главной.</p>
  <div id="calendarNoteFolderList" class="move-destination-list" role="listbox" aria-label="Папки для заметки"></div>
  <div class="actions"><button class="secondary" id="cancelCalendarNoteFolder">Отмена</button><button class="primary" id="confirmCalendarNoteFolder">Продолжить</button></div>
 </div></div>
-<div class="modal-wrap" id="eventModal"><div class="modal">
- <h3 id="eventModalTitle">Новое событие</h3>
- <div class="field"><label for="eventTitle">Название события</label><input id="eventTitle" maxlength="90" placeholder="Например, позвонить папе"></div>
- <div class="row">
-  <div class="field" style="flex:1"><label for="eventDate">Дата</label><input id="eventDateDisplay" type="text" readonly inputmode="none" aria-label="Дата события" placeholder="Выбрать дату" role="button" onclick="openEventDatePicker();return false;"><input id="eventDate" type="hidden"></div>
-  <div class="field" style="flex:1"><label for="eventTime">Время</label><input id="eventTime" type="text" value="" readonly inputmode="none" aria-label="Время события" role="button" onclick="openEventTimePicker();return false;"></div>
+<div class="modal-wrap" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
+ <div class="event-top">
+  <button id="cancelEvent" aria-label="Назад"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <span id="eventModalTitle">Новое событие</span>
+  <button id="saveEvent">Сохранить</button>
  </div>
- <div class="field"><label for="eventDescription">Описание</label><textarea id="eventDescription" placeholder="Подробности события..." rows="3"></textarea></div>
- <div class="field"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
+ <div id="eventScroll">
+  <div class="manuscript">
+   <textarea id="eventTitle" rows="1" maxlength="90" aria-label="Название события" placeholder="Название события"></textarea>
+   <textarea id="eventDescription" rows="3" aria-label="Описание" placeholder="Добавить описание"></textarea>
+   <label class="event-setting">Весь день <small id="allDayHint" hidden>От 09:00</small><input type="checkbox" id="allDay"></label>
+   <div id="eventRange"></div>
+   <small id="rangeError" role="alert"></small>
+ <div class="event-setting"><label for="eventRepeat">Повторение</label><select id="eventRepeat"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option></select></div>
+ <div class="event-setting"><label for="eventReminder">Напомнить</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
  <div class="field"><label>Цвет события</label><div class="event-color-picker" id="eventColorPicker">
   <button type="button" class="event-color-swatch" data-event-color="#D69B45" aria-label="Оранжевый" style="--swatch:#D69B45"></button>
   <button type="button" class="event-color-swatch" data-event-color="#4D9A78" aria-label="Зелёный" style="--swatch:#4D9A78"></button>
@@ -75,14 +129,13 @@
   <button type="button" class="event-color-swatch" data-event-color="#D66B55" aria-label="Красный" style="--swatch:#D66B55"></button>
   <button type="button" class="event-color-swatch" data-event-color="#54AFA5" aria-label="Бирюзовый" style="--swatch:#54AFA5"></button>
   <button type="button" class="event-color-swatch" data-event-color="#82909E" aria-label="Серый" style="--swatch:#82909E"></button>
-  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без отметки" title="Не показывать точку">×</button>
- <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div><small class="event-color-hint">«Без отметки» — событие останется в календаре, но точка не будет показана.</small></div>
- <div class="field"><label for="eventReminder">Напомнить заранее</label><select id="eventReminder"><option value="0">В момент события</option><option value="5">За 5 минут</option><option value="10">За 10 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></div>
- <div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button class="secondary" id="cancelEvent">Отмена</button><button class="primary" id="saveEvent">Сохранить</button></div>
- <button class="secondary" id="deleteEvent" style="display:none;width:100%;margin-top:10px;color:#a45d5d">Удалить событие</button>
- <div class="event-notice">Напоминания отправляются через Android, пока «Шкафчик» открыт или работает в фоне. Если Android полностью остановит приложение, напоминание может не прийти.</div>
-</div></div>
-<div class="modal-wrap" id="settingsModal"><div class="modal">
+  <button type="button" class="event-color-swatch event-color-none" data-event-color="none" aria-label="Без цвета" title="Не показывать точку">Без цвета</button>
+ <button type="button" class="event-color-custom" id="eventCustomColorBtn" aria-label="Выбрать свой цвет">＋ Свой цвет</button></div><div class="saved-color-list event-saved-colors" id="eventSavedColors"></div></div>
+   <button id="deleteEvent">Удалить событие</button>
+  </div>
+ </div>
+</div>
+<div class="modal-wrap workspace" id="settingsModal"><div class="modal">
  <h3>Настройки</h3>
  <div class="settings-section language-section">
   <div class="settings-title">Язык приложения</div>
@@ -112,50 +165,109 @@
   <input type="file" id="backupFileInput" accept=".json,application/json" hidden>
   <div class="backup-status" id="backupStatus">Рекомендуем периодически сохранять резервную копию в отдельное место.</div>
  </div>
- <div class="actions"><button class="secondary" data-close="settingsModal">Закрыть</button></div>
+ <div class="actions"><button class="secondary" id="applySettings">Готово</button></div>
 </div></div>
-<div class="modal-wrap" id="createChoiceModal"><div class="modal" style="max-width:420px">
+<div class="modal-wrap workspace" id="createChoiceModal"><div class="modal" style="max-width:420px">
  <h3>Что создаём?</h3>
- <div class="create-options">
-  <button class="create-option" id="createFolderChoice"><span class="create-option-icon create-folder-icon">📁</span><span><b>Новую папку</b><small>Для заметок и других папок</small></span><span class="create-arrow">›</span></button>
-  <button class="create-option" id="createNoteChoice"><span class="create-option-icon create-note-icon">📝</span><span><b>Новую заметку</b><small>Записать мысль или важную информацию</small></span><span class="create-arrow">›</span></button>
-  <button class="create-option" id="createPhotoChoice"><span class="create-option-icon create-photo-icon">🖼️</span><span><b>Фотографию</b><small>Добавить снимок из галереи</small></span><span class="create-arrow">›</span></button>
-
- </div>
+ <div class="workspace-list" id="creationList"></div>
  <div class="actions"><button class="secondary" id="cancelCreateChoice">Отмена</button></div>
 </div></div>
-<div class="modal-wrap" id="folderModal"><div class="modal">
+<div class="modal-wrap workspace" id="folderModal"><div class="modal">
  <h3 id="folderModalTitle">Новая папка</h3>
  <div class="field"><label for="folderName">Название папки</label><input id="folderName" maxlength="40" placeholder="Например, Дневник"></div>
  <div class="field"><label>Иконка</label><div class="icon-tabs" id="iconTabs"></div><div class="icon-grid" id="iconGrid"></div></div>
  <div class="field"><label>Цвет папки</label><div class="palette" id="palette"></div><div class="saved-color-list" id="folderSavedColors"></div><button type="button" class="custom-color-trigger" id="folderCustomColorBtn"><span class="custom-color-preview" id="folderCustomColorPreview"></span><span>Выбрать свой оттенок</span><span class="custom-color-arrow">›</span></button></div>
- <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Сохранить</button></div>
+ <div class="actions"><button class="secondary" data-close="folderModal">Отмена</button><button class="primary" id="saveFolder">Готово</button></div>
 </div></div>
-<div class="modal-wrap" id="noteModal"><div class="modal">
- <h3 id="noteModalTitle">Новая заметка</h3>
- <div class="field"><label>Название</label><input id="noteTitle" maxlength="100" placeholder="Название заметки"></div>
- <div class="field" id="noteContentField"><label>Содержание</label>
-  <div id="linkedPhotoEditorPreview" class="linked-photo-editor-preview" hidden></div>
-  <div class="editor-toolbar" id="editorToolbar">
-   <button type="button" data-cmd="bold" title="Жирный"><b>B</b></button>
-   <button type="button" data-cmd="italic" title="Курсив"><i>I</i></button>
-   <button type="button" data-cmd="underline" title="Подчёркнутый"><u>U</u></button>
-   <select id="blockFormat" aria-label="Стиль текста"><option value="p">Обычный текст</option><option value="h2">Заголовок</option><option value="h3">Подзаголовок</option></select>
-   <button type="button" data-cmd="insertUnorderedList" title="Маркированный список">☷</button>
-   <button type="button" data-cmd="insertOrderedList" title="Нумерованный список"><span class="ordered-list-icon"><i>1.</i><i>2.</i><i>3.</i></span></button>
-   <button type="button" id="checklistBtn" title="Добавить пункт чек-листа">☑</button>
-   <button type="button" id="imageBtn" title="Вставить фотографию">▧ Фото</button>
-   <button type="button" id="noteColorBtn" title="Цвет заметки">🎨 Цвет</button>
-   <button type="button" id="attachBtn" title="Прикрепить документ или файл">📎 Файл</button>
-  </div>
-  <div id="noteEditor" class="rich-editor" contenteditable="true" data-placeholder="Начни записывать здесь…"></div>
-  <div class="editor-tools-row" id="imageSizeControls" hidden><label id="imageSizeLabel">Размер выбранного фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue">—</span></div>
-  <div id="attachmentList" class="attachment-list"></div>
-  <input id="imageInput" type="file" accept="image/*" hidden>
-  <input id="fileInput" type="file" multiple hidden>
-  <div class="autosave-status" id="autosaveStatus">Автосохранение включено</div>
+<div class="modal-wrap" id="noteModal"><div class="modal sheet">
+ <div id="paperTop">
+  <button data-close="noteModal" aria-label="Назад"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <button id="autosaveStatus" aria-live="polite"></button>
+  <button id="readPaper" aria-label="Читать на весь экран"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+  <button id="paperMore" aria-label="Меню заметки" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v.5m0 6v.5m0 6v.5"/></svg></button>
  </div>
- <div class="actions"><button class="secondary" data-close="noteModal">Закрыть</button><button class="primary" id="saveNote">Сохранить</button></div>
+ <div id="paperMenu" hidden>
+  <button id="openGuide">Оглавление и поиск</button>
+  <button id="openCounts">Статистика</button>
+  <div id="paperDates"></div>
+  <div class="historyRow"><button data-history="undo">↶ Отмена</button><button data-history="redo">↷ Повтор</button></div>
+  <button id="noteColorBtn">Цвет заметки</button><button id="paperTheme">Тема</button>
+  <button id="moveNote">Переместить</button><button id="saveNote">Сохранить и закрыть</button>
+  <button id="deleteNote">В корзину</button>
+ </div>
+ <div id="guide" hidden>
+  <div class="guideRow">
+   <button id="guideIndex">Оглавление</button><button id="guideFind">Поиск</button><button id="guideCounts">Статистика</button>
+   <button id="guideClose" aria-label="Закрыть">×</button>
+  </div>
+  <div id="guideContents">
+   <div class="guideRow"><button id="guideStart">↑ В начало</button><button id="guideEnd">↓ В конец</button></div>
+   <div id="headingList"></div>
+  </div>
+  <div id="guideSearch" hidden>
+   <input type="search" id="findNoteText" placeholder="Найти в заметке" aria-label="Найти в заметке" autocomplete="off">
+   <output id="matchCount" aria-live="polite"></output>
+   <button id="matchPrev" aria-label="Назад по совпадениям">↑</button><button id="matchNext" aria-label="Вперёд по совпадениям">↓</button>
+  </div>
+  <div id="guideStatistics" hidden></div>
+ </div>
+ <div id="paperScroll">
+  <div class="manuscript">
+   <input id="noteTitle" maxlength="100" placeholder="Заголовок" aria-label="Заголовок" enterkeyhint="next">
+   <div id="readingTitle"></div>
+   <div id="paperDate"></div>
+   <div id="linkedPhotoEditorPreview" class="linked-photo-editor-preview" hidden></div>
+   <div id="noteEditor" class="rich-editor" role="textbox" aria-label="Текст заметки" aria-multiline="true" contenteditable="true" data-placeholder="Начни писать…"></div>
+   <div id="attachmentList" class="attachment-list"></div>
+
+  </div>
+ </div>
+ <div id="paperDock">
+  <div id="paperStats"><button id="quickCounts">Статистика</button><span id="paperTime"></span></div>
+  <div id="imageSizeControls" hidden><label for="imageSize">Размер фото</label><input id="imageSize" type="range" min="20" max="100" value="100" disabled><span id="imageSizeValue"></span></div>
+  <div id="objectStrip" hidden>
+   <div id="pictureOps" hidden>
+    <button data-pic="zoom" aria-label="Увеличить"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3a7 7 0 1 0 .1 0M15 15l6 6M7 10h6m-3-3v6"/></svg></button>
+    <button data-pic="left" aria-label="Слева"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M3 8h10v8h-10Z"/></svg></button><button data-pic="center" aria-label="По центру"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M7 8h10v8h-10Z"/></svg></button><button data-pic="right" aria-label="Справа"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M3 20h18M11 8h10v8h-10Z"/></svg></button>
+    <button data-pic="caption">Подпись</button><button data-pic="up" aria-label="Выше">↑</button><button data-pic="down" aria-label="Ниже">↓</button><button data-pic="remove">Удалить</button>
+   </div>
+   <div id="tableOps" hidden>
+    <button data-table="row+">+ Строка</button><button data-table="col+">+ Столбец</button>
+    <input id="cellColor" type="color" aria-label="Цвет ячейки" value="#a6d5b6">
+    <button data-table="clear">Без цвета</button><button data-table="width">Ширина</button>
+    <button data-table="row-">− Строка</button><button data-table="col-">− Столбец</button><button data-table="remove">Удалить таблицу</button>
+   </div>
+  </div>
+  <div id="editorToolbar">
+   <div id="paperRow">
+    <button data-cmd="bold" aria-label="Жирный"><b>B</b></button>
+    <button data-cmd="italic" aria-label="Курсив"><i>I</i></button>
+    <button data-cmd="underline" aria-label="Подчёркивание"><u>U</u></button>
+    <button data-panel="ink" aria-label="Цвет букв"><span id="paperInk">A</span></button>
+    <button data-panel="marker" aria-label="Маркер"><span id="paperMarker"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l5 5 12-12-5-5zM6 18l-3 3h5M12 8l5 5"/></svg></span></button>
+    <button data-panel="styles" aria-label="Стиль текста">Aa</button>
+    <button data-panel="lists" aria-label="Списки"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4"/></svg></button>
+    <button data-panel="add" aria-label="Добавить"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M8 12h8m-4-4v8"/></svg></button>
+   </div>
+   <div id="paperPanels" hidden>
+    <div data-tray="ink" hidden></div><div data-tray="marker" hidden></div>
+    <div data-tray="styles" hidden>
+     <div class="formatRow"><button data-history="undo" aria-label="Отменить">↶</button><button data-history="redo" aria-label="Повторить">↷</button><button data-cmd="strikeThrough" aria-label="Зачёркивание"><s>abc</s></button><button data-style="p">Текст</button><button data-style="h1">H1</button><button data-style="h2">H2</button><button data-style="h3">H3</button></div>
+     <div class="formatRow"><select id="typeSize" aria-label="Размер шрифта"><option value="">Размер</option><option value="1">12 px</option><option value="2">15 px</option><option value="3">18 px</option><option value="4">21 px</option><option value="5">24 px</option><option value="6">30 px</option><option value="7">36 px</option></select><button data-cmd="justifyLeft" aria-label="По левому краю"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M2 8h10M2 13h16M2 18h10"/></svg></button><button data-cmd="justifyCenter" aria-label="По центру"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M5 8h10M2 13h16M5 18h10"/></svg></button><button data-cmd="justifyRight" aria-label="По правому краю"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M8 8h10M2 13h16M8 18h10"/></svg></button><button data-cmd="justifyFull" aria-label="По ширине"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h16M2 8h16M2 13h16M2 18h16"/></svg></button></div>
+    </div>
+    <div data-tray="lists" hidden>
+     <div class="formatRow"><button data-cmd="insertUnorderedList">• Список</button><button id="numberList">1. Номера</button><button id="checklistBtn">☑ Задачи</button></div>
+     <div class="formatRow"><label for="startAt">Начать с</label><input type="number" inputmode="numeric" step="1" id="startAt" value="1"><button id="setStart">Применить</button></div>
+    </div>
+    <div data-tray="add" hidden><button id="imageBtn"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3ZM3 16l5-5 5 5 3-3 5 5M15 8h1"/></svg>Фото</button><button id="newTable"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3ZM3 10h18M3 15h18M10 4v16"/></svg>Таблица</button><button id="attachBtn"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13l8-8a4 4 0 0 1 6 6L11 21a6 6 0 0 1-8-8l10-10M7 13a2 2 0 0 0 3 3l8-8"/></svg>Файл</button><button id="addDivider"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/></svg>Линия</button><button id="addQuote"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h6v7l-4 5M4 6v7h6M14 6h6v7l-4 5M14 6v7h6"/></svg>Цитата</button><button id="addLink"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3"/></svg>Ссылка</button><button id="addCode"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Код</button></div>
+   </div>
+  </div>
+ </div>
+ <div id="objectDialog" hidden><form id="objectForm"><strong id="objectTitle"></strong><div id="objectFields"></div><div><button type="button" id="objectCancel">Отмена</button><button type="submit">Готово</button></div></form></div>
+ <div id="original" hidden><img alt="Фото"><div><button data-zoom="out">−</button><button data-zoom="in">+</button><button data-zoom="save">Сохранить</button><button data-zoom="close">Закрыть</button></div></div>
+ <button id="guideRead" aria-label="Оглавление и поиск"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>
+ <button id="exitReading" aria-label="Выйти из чтения"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
+ <input id="imageInput" type="file" accept="image/*" multiple hidden><input id="fileInput" type="file" multiple hidden>
 </div></div>
 <div class="modal-wrap" id="noteColorModal"><div class="modal note-color-modal">
  <h3>Цвет заметки</h3>
@@ -171,44 +283,30 @@
  </div>
  <div class="actions"><button class="secondary" data-close="noteColorModal">Отмена</button><button class="primary" id="applyNoteColor">Применить</button></div>
 </div></div>
-<div class="modal-wrap" id="layoutCancelConfirmModal"><div class="modal" style="max-width:390px">
+<div class="modal-wrap workspace" id="layoutCancelConfirmModal"><div class="modal" style="max-width:390px">
  <h3>Отменить все изменения расположения?</h3>
  <p style="color:#777;font-size:13px;line-height:1.5">Все перемещения и изменения размеров, сделанные в этом режиме, будут отменены.</p>
  <div class="actions"><button class="secondary" id="layoutCancelContinue">Продолжить редактирование</button><button class="primary" id="layoutCancelConfirm">Отменить изменения</button></div>
 </div></div>
-<div class="modal-wrap" id="viewModal"><div class="modal">
- <button class="back" id="closeView">← Назад</button><h3 id="viewTitle"></h3><div id="viewScroll"><div id="viewBody" style="line-height:1.65;color:#555"></div><div id="viewAttachments"></div><div id="viewBottomSpace" aria-hidden="true" style="height:112px;flex:0 0 112px"></div><div id="viewDates" style="display:grid;gap:5px;margin:0 0 2px;padding:11px 12px;background:#f5f5f3;border-radius:12px;color:#777;font-size:11px"></div></div>
- <div class="actions"><button class="move-icon-btn" id="moveNote" aria-label="Переместить заметку" title="Переместить">🔀</button><button class="trash-icon-btn" id="deleteNote" aria-label="Переместить заметку в корзину" title="В корзину">🗑️</button><button class="primary" id="editNote">Редактировать</button></div>
-</div></div>
-<div class="modal-wrap" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
+<div class="modal-wrap workspace" id="deleteNoteConfirmModal"><div class="modal" style="max-width:420px">
  <div class="delete-confirm-symbol">♲</div>
  <h3>Переместить заметку в корзину?</h3>
  <p style="color:var(--muted);font-size:13px;line-height:1.5;margin:-7px 0 14px">Заметка будет перемещена в корзину. Её можно будет восстановить в течение 30 дней.</p>
  <div class="actions"><button class="secondary" data-close="deleteNoteConfirmModal">Отмена</button><button class="danger" id="confirmDeleteNote">В корзину</button></div>
 </div></div>
-<div class="modal-wrap" id="folderActionsModal"><div class="modal">
- <div class="sheet-handle"></div>
- <div class="folder-action-head"><div class="folder-action-symbol" id="folderActionIcon">📁</div><div><h3 id="folderActionName">Папка</h3><div class="folder-action-caption">Действия с папкой</div></div></div>
- <div class="folder-action-list">
-  <button class="folder-action-option" id="folderActionEdit"><span class="folder-action-emoji">✏️</span><span><b>Редактировать папку</b><small>Название и значок</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option" id="folderActionMove"><span class="folder-action-emoji">🔀</span><span><b>Переместить в другую папку</b><small>Выбрать новое расположение</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option" id="folderActionColor"><span class="folder-action-emoji">🎨</span><span><b>Изменить цвет</b><small>Выбрать цвет оформления</small></span><span class="folder-action-arrow">›</span></button>
-  <button class="folder-action-option folder-action-delete" id="folderActionDelete"><span class="folder-action-emoji">🗑️</span><span><b>Удалить папку</b><small>Переместить папку в корзину</small></span><span class="folder-action-arrow">›</span></button>
- </div>
-</div></div>
-<div class="modal-wrap" id="objectActionsModal"><div class="modal">
+<div class="modal-wrap workspace" id="objectActionsModal"><div class="modal">
  <div class="sheet-handle"></div>
  <div class="folder-action-head"><div class="folder-action-symbol" id="objectActionIcon">📝</div><div><h3 id="objectActionName">Объект</h3><div class="folder-action-caption" id="objectActionCaption">Действия</div></div></div>
- <div class="folder-action-list" id="objectActionList"></div>
+ <div class="workspace-list" id="objectActionList"></div>
 </div></div>
-<div class="modal-wrap" id="moveModal"><div class="modal">
+<div class="modal-wrap workspace" id="moveModal"><div class="modal">
  <h3 id="moveModalTitle">Переместить</h3>
  <p id="moveModalHint" style="color:var(--muted);font-size:12px;line-height:1.5;margin:-7px 0 14px">Выбери папку, в которую нужно переместить элемент.</p>
  <div class="move-current" id="moveCurrent"></div>
  <div class="field"><label>Куда переместить</label><div id="moveDestinationList" class="move-destination-list" role="listbox" aria-label="Папки для перемещения"></div></div>
  <div class="actions"><button class="secondary" data-close="moveModal">Отмена</button><button class="primary" id="confirmMove">Переместить</button></div>
 </div></div>
-<div class="modal-wrap" id="confirmModal"><div class="modal">
+<div class="modal-wrap workspace" id="confirmModal"><div class="modal">
  <h3>Удалить папку?</h3><p style="color:#666;font-size:13px;line-height:1.5">Что сделать с её содержимым? Можно переместить заметки и вложенные папки в текущую папку. Сама папка попадёт в корзину.</p>
  <div class="actions"><button class="secondary" data-close="confirmModal">Отмена</button><button class="secondary" id="moveContents">Перенести содержимое</button><button class="danger" id="deleteContents">Удалить всё</button></div>
 </div></div>
@@ -216,26 +314,51 @@
  <h3>Корзина</h3><div id="trashItems"></div><div class="actions"><button class="secondary" data-close="trashModal">Закрыть</button><button class="danger" id="emptyTrash">Очистить</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div id="undoBar" hidden role="status"><span id="undoLabel"></span><button id="undoDelete">Отменить</button></div>
+<div class="modal-wrap workspace" id="seriesModal"><div class="modal">
+ <h3 id="seriesPrompt"></h3>
+ <button class="secondary" data-series-scope="one">Только это событие</button>
+ <button class="secondary" data-series-scope="future">Это и все последующие события</button>
+ <button class="secondary" data-series-scope="all">Все события серии</button>
+ <button class="secondary" data-close="seriesModal">Отмена</button>
+</div></div>
 
 
-<div class="time-wheel-overlay" id="eventTimeWheel" aria-hidden="true" onclick="if(event.target===this)closeEventTimePicker()">
- <div class="time-wheel-card">
+<div class="picker-overlay" id="eventTimeWheel" aria-hidden="true" >
+ <div class="picker-card">
   <div class="time-wheel-heading">Время события</div>
+  <div class="date-tools"><input inputmode="numeric" maxlength="2" id="pickHour" aria-label="Часы"> : <input inputmode="numeric" maxlength="2" id="pickMinute" aria-label="Минуты"></div>
   <div class="time-wheel-columns">
    <div class="time-wheel-column" id="timeHourWheel" aria-label="Часы"></div>
    <div class="time-wheel-separator">:</div>
    <div class="time-wheel-column" id="timeMinuteWheel" aria-label="Минуты"></div>
   </div>
-  <div class="time-wheel-actions">
+  <div class="picker-actions">
    <button type="button" class="secondary" id="cancelEventTime">Отмена</button>
    <button type="button" class="primary" id="confirmEventTime">Готово</button>
   </div>
  </div>
 </div>
-<div class="picker-overlay" id="eventDateWheel" aria-hidden="true"><div class="picker-card date-picker-card"><h3>Дата события</h3><div class="date-wheel-head"><span>День</span><span>Месяц</span><span>Год</span></div><div class="date-wheel-row"><div class="date-wheel-column" id="dateDayWheel"></div><div class="date-wheel-column" id="dateMonthWheel"></div><div class="date-wheel-column" id="dateYearWheel"></div></div><div class="picker-actions"><button type="button" class="secondary" id="cancelEventDate">Отмена</button><button type="button" class="primary" id="confirmEventDate">Готово</button></div></div></div>
+<div class="picker-overlay" id="eventDateWheel" aria-hidden="true">
+ <div class="picker-card">
+  <div class="date-tools">
+   <select id="pickMonth" aria-label="Месяц"></select>
+   <select id="pickYear" aria-label="Год"></select>
+  </div>
+  <div id="pickDays"></div>
+  <div class="date-tools">
+   <button id="pickToday" class="secondary">Сегодня</button>
+   <button id="pickTomorrow" class="secondary">Завтра</button>
+  </div>
+  <div class="picker-actions">
+   <button class="secondary" id="cancelEventDate">Отмена</button>
+   <button class="primary" id="confirmEventDate">Готово</button>
+  </div>
+ </div>
+</div>
 <div class="picker-overlay" id="customColorModal" aria-hidden="true"><div class="picker-card color-picker-card"><h3>Выберите цвет</h3><div class="color-preview-large" id="customColorPreview"></div><label class="color-range-label">Оттенок <span id="hueValue">180°</span></label><input type="range" id="colorHue" min="0" max="360" value="180"><label class="color-range-label">Насыщенность <span id="satValue">55%</span></label><input type="range" id="colorSat" min="0" max="100" value="55"><label class="color-range-label">Яркость <span id="lightValue">45%</span></label><input type="range" id="colorLight" min="8" max="92" value="45"><div class="picker-actions"><button type="button" class="secondary" id="cancelCustomColor">Отмена</button><button type="button" class="secondary" id="saveCustomColor">Сохранить цвет</button><button type="button" class="primary" id="confirmCustomColor">Установить</button></div></div></div>
 
-<div class="modal-wrap" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="photo-edit-actions"><button class="secondary" id="movePhotoBtn">Передвинуть</button><button class="secondary" id="replacePhotoBtn">Заменить</button><button class="danger" id="removePhotoBtn">В корзину</button></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Готово</button></div></div></div>
+<div class="modal-wrap workspace" id="photoActionsModal"><div class="modal"><h3 id="photoActionsTitle">Фотография</h3><img id="photoActionsPreview" class="photo-preview" alt="Предпросмотр фотографии"><div class="field"><label>Размер фотографии</label><div class="photo-size-options"><button class="photo-size-option" data-photo-size="1">Малая<br>1 × 1</button><button class="photo-size-option" data-photo-size="2">Широкая<br>2 × 1</button><button class="photo-size-option" data-photo-size="3">Вертикальная<br>1 × 2</button><button class="photo-size-option" data-photo-size="4">Большая<br>2 × 2</button></div></div><div class="actions"><button class="secondary" data-close="photoActionsModal">Отмена</button><button class="primary" id="applyPhotoSize">Готово</button></div></div></div>
 <div class="photo-lightbox" id="photoLightbox"><button id="closePhotoLightbox" aria-label="Закрыть">×</button><img id="photoLightboxImg" alt="Фотография"></div>
 <script src="calendar-dates.js"></script>
 <script>
@@ -244,9 +367,15 @@ const { dayKey, eventOccursOn, occursAtNoon, daysInMonth } = CalendarDates;
 const $=id=>document.getElementById(id);
 (function showInstalledBuildVersion(){
  const el=$('appVersion');if(!el)return;
- let version='0.2.73';
+ let version='0.2.89';
  try{if(window.AndroidAPI&&typeof AndroidAPI.getAppVersion==='function')version=AndroidAPI.getAppVersion();}catch(e){}
  el.textContent='Версия '+version;
+ const scheme=matchMedia('(prefers-color-scheme: dark)');
+ function updateScheme(){
+  document.documentElement.classList.toggle('home-dark',window.AndroidAPI?.isNightMode?.()??scheme.matches);
+ }
+ updateScheme();
+ scheme.addEventListener('change',updateScheme);
 })();
 const colors=['#D6A13B','#428AC4','#399B68','#8B69C7','#D27D69','#82909E','#D66A91','#54AFA5','#D69A65','#7B8794','#B4A0D8','#C4A484'];
 const iconGroups={
@@ -261,7 +390,7 @@ const iconGroups={
 };
 let currentFolder=null, editingFolder=null, editingNote=null, viewingNote=null, selectedIcon='📁',selectedColor=colors[2],activeIconTab='Все',trashMode=false,allMode=false;
 let selectedNoteColor='';
-let layoutEditing=false,layoutBeforeSnapshot=null,activePhotoId=null,photoReplaceTarget=null;
+let layoutEditing=false,layoutDraft=null,activePhotoId=null,photoReplaceTarget=null;
 </script>
 <script src="storage.js"></script>
 <script src="photos.js"></script>
@@ -277,6 +406,7 @@ ensurePhotoNotes();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2100)};
 </script>
+<script src="motion.js"></script>
 <script src="navigation.js"></script>
 <script src="settings.js"></script>
 <script src="folders.js"></script>
@@ -284,6 +414,10 @@ const toast=t=>{let el=$('toast');el.textContent=t;el.classList.add('show');setT
 <script src="search.js"></script>
 <script src="editor.js"></script>
 <script src="formatting.js"></script>
+<script src="paper.js"></script>
+<script src="text-tools.js"></script>
+<script src="content.js"></script>
+<script src="guide.js"></script>
 <script>
 let moveTarget=null;
 function openMoveDialog(type,id){
@@ -369,10 +503,11 @@ $('confirmMove').onclick=()=>{
     }
    }
  }
- save();closeModal('moveModal');closeModal('viewModal');moveTarget=null;render();toast('Перемещено');
+ save();closeModal('moveModal');moveTarget=null;render();toast('Перемещено');
 };
 </script>
 <script src="trash.js"></script>
+<script src="calendar-series.js"></script>
 <script src="calendar.js"></script>
 <script src="reminders.js"></script>
 <script src="backup.js"></script>
@@ -383,7 +518,7 @@ $('addFolderTop').onclick=()=>editFolder();$('addNoteTop').onclick=()=>editNote(
 (async()=>{
  try{await initializePhotoStorage();}
  catch(err){console.error('Не удалось подготовить хранилище фотографий',err);toast('Не удалось подготовить фотографии. Старые данные сохранены.');}
- if(storageReady){await cleanupTrash();startReminderScanner()}
+ if(storageReady){await cleanupTrash();showUndo();startReminderScanner()}
  else alert('Не удалось загрузить фотографии или вложения. Сохранение отключено. Перезапусти приложение или восстанови проверенную копию.');
  render();history.replaceState({shkafchik:navSnapshot()},'','#app');
 })();
