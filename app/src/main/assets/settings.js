@@ -3,7 +3,7 @@ const translations={
  'Цвет и иконка':'Color and icon','Цвет':'Color','Размер':'Size','Заменить':'Replace','Готово':'Done',
  'Переместить':'Move','Удалить':'Delete','Фотография':'Photo',
  'Шкафчик':'Cabinet','Всё важное — в одном месте':'Everything important in one place',
- 'Главная':'Home','Все заметки':'All notes','Музыка':'Music','В разработке':'Under development','Корзина':'Trash',
+ 'Все заметки':'All notes','Корзина':'Trash',
  'Мои папки':'My folders','Папки':'Folders','Заметки':'Notes',
  '＋ Папка':'+ Folder','＋ Заметка':'+ Note','＋ Создать':'+ Create',
  'Папка':'Folder','Заметка':'Note','Поиск':'Search','Настройки':'Settings',

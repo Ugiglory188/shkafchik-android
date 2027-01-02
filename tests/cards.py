@@ -43,7 +43,7 @@ with sync_playwright() as pw:
               const grid=getComputedStyle($('folderGrid'));
               const title=document.querySelector('.brand h1');
               return grid.gridTemplateColumns.split(' ').length===3 &&
-                title.scrollWidth<=title.clientWidth && $('appVersion').getBoundingClientRect().right<=$('layoutModeButton').getBoundingClientRect().left &&
+                title.scrollWidth<=title.clientWidth && title.getBoundingClientRect().right<=$('layoutModeButton').getBoundingClientRect().left && $('settingsModal').contains($('appVersion')) &&
                 Array.from(document.querySelectorAll('.folder')).every(f=>{
                   const label=f.querySelector('.folder-name'),meta=f.querySelector('.folder-meta');
                   return label.offsetHeight<=30 && label.offsetWidth<=f.clientWidth &&

@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     click('#linkResults [data-calendar-note=first]')
     page.wait_for_selector('#manualNotes .note')
     assert page.locator('#createdNotes .note').count()==1
-    assert page.locator('#manualNotes .note-path').inner_text()=='Главная › Проекты › Архив'
+    assert page.locator('#manualNotes .note-path').inner_text()=='Заметки › Проекты › Архив'
     click('#dayNext')
     assert page.locator('#dayNotes .note').count()==0
     assert not page.locator('[data-day="2030-04-16"] .calendar-marker-note').count()
@@ -57,7 +57,7 @@ with sync_playwright() as pw:
     js("openMoveDialog('note','first')")
     click('[data-move-destination=__root__]')
     click('#confirmMove')
-    assert page.locator('#manualNotes .note-path').inner_text()=='Главная'
+    assert page.locator('#manualNotes .note-path').inner_text()=='Заметки'
     assert page.locator('#manualNotes .note-title').inner_text()=='Новый план'
     click('#newDayNote')
     click('[data-calendar-note-folder=a]')

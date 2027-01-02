@@ -63,9 +63,12 @@ with sync_playwright() as pw:
     for theme in ('light','dark'):
         page.emulate_media(color_scheme=theme)
         page.wait_for_function("t=>document.documentElement.classList.contains('home-dark')===(t==='dark')",arg=theme)
-        for tab in ('music','calendar','home'):
+        assert js("document.querySelectorAll('.tab-strip button').length===2")
+        plus = page.locator('#fab').bounding_box()
+        for tab in ('calendar','home'):
             page.click('#'+tab+'Nav')
             page.wait_for_timeout(220)
+            assert page.locator('#fab').bounding_box()==plus
             assert js("""tab=>{
               const bar=document.querySelector('.tab-strip');
               const style=getComputedStyle(bar,'::before');

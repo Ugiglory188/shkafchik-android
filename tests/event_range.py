@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     click = page.click
     click('#calendarNav')
     js("calendarSelected=new Date(2096,1,29);renderCalendar()")
-    click('#addCalendarEvent')
+    click('#fab')
     assert js("draft.date==='2096-02-29'")
     page.fill('#eventTitle', 'Проверка')
     click('#date')

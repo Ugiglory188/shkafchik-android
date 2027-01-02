@@ -44,7 +44,7 @@ function render(){
    }
    const f=folderById.get(item.id);if(!f)return '';
    const path=q?folderPath(f.id).map(x=>x.name):[];
-   const location=path.length>1?'Главная › '+path.slice(0,-1).map(esc).join(' › '):'Главная';
+   const location=path.length>1?'Заметки › '+path.slice(0,-1).map(esc).join(' › '):'Заметки';
    return `<div class="folder ${Number(f.tileWidth||1)===2?'wide':''}" data-folder="${f.id}" data-folder-width="${Number(f.tileWidth||1)}" data-layout-item="folder:${f.id}"><div class="folder-icon" style="background:${f.color}22;color:${f.color}">${f.icon}</div><div class="folder-name">${esc(f.name)}</div><div class="folder-meta"><span aria-label="Папок: ${folderCounts.get(f.id)||0}">${serviceIcon('folder')}${folderCounts.get(f.id)||0}</span><span aria-label="Заметок: ${noteCounts.get(f.id)||0}">${serviceIcon('note')}${noteCounts.get(f.id)||0}</span></div>${q?`<div class="folder-path">Расположение: ${location}</div>`:''}</div>`;
  }).join('');
  if(!q&&!allMode)applyHomePositions();
@@ -53,7 +53,7 @@ function render(){
  notes.sort((a,b)=>(Number(!!b.pinned)-Number(!!a.pinned)) || ((b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)));
  $('notesList').innerHTML=notes.map(n=>{
    const path=q?folderPath(n.folderId).map(x=>x.name):[];
-   const location=path.length?'Главная › '+path.map(esc).join(' › '):'Главная';
+   const location=path.length?'Заметки › '+path.map(esc).join(' › '):'Заметки';
    return `<div class="note" ${/^#[0-9a-fA-F]{6}$/.test(n.color||'')?`style="--note-tint:${softNoteColor(n.color)};--note-color:${n.color}"`:'' }><button style="flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;color:inherit" data-note="${n.id}"><span class="note-content"><span class="note-title">${esc((n.title||'').trim()||'Без названия')}</span><span class="note-preview">${esc(cardPreview(n))}</span><span class="note-date">Изменена: ${formatDate(n.updatedAt||n.createdAt)}</span>${q?`<span class="note-path">Расположение: ${location}</span>`:''}</span></button><button class="pin-btn ${n.pinned?'pinned':''}" data-pin="${n.id}" aria-label="Закрепить заметку">${n.pinned?'★':'☆'}</button></div>`;
  }).join('');
  const showFolders=folders.length>0||photos.length>0;
@@ -120,7 +120,7 @@ $('layoutDoneButton').hidden=!layoutEditing;
  $('layoutModeButton').classList.toggle('active',layoutEditing);
  $('layoutModeButton').setAttribute('aria-pressed',String(layoutEditing));
  if(layoutEditing)addFolderResizeGrips();
- $('fab').onclick=()=>$('createChoiceModal').classList.contains('show')?closeModal('createChoiceModal'):showCreateChoices();
+ $('fab').onclick=()=>$('calendarScreen').classList.contains('visible')?editCalendarEvent(null):$('createChoiceModal').classList.contains('show')?closeModal('createChoiceModal'):showCreateChoices();
 }
 // Keep one set of gesture handlers, independent of the number of notes.
 function bindNoteList(list){
@@ -493,8 +493,8 @@ function setLayoutMode(active){
 }
 function startLayoutEditing(){
  if(layoutEditing||!storageReady)return;
- if(allMode||$('searchInput').value.trim()||$('musicScreen').classList.contains('visible')||$('calendarScreen').classList.contains('visible')){
-  toast('Открой папку или главный экран без поиска');return;
+ if(allMode||$('searchInput').value.trim()||$('calendarScreen').classList.contains('visible')){
+  toast('Открой папку или раздел «Заметки» без поиска');return;
  }
  setLayoutMode(true);
  layoutDraft={positions:homePositions(getHomeItems()),widths:new Map(),saving:false};

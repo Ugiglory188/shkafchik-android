@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     probe.wait_for_function("storageReady && location.hash==='#app'")
     probe.evaluate("""() => {
       $('calendarNav').click();
-      $('addCalendarEvent').click();
+      $('fab').click();
       $('eventTitle').value='Встреча';
       changeRange('date','2096-02-29');
       changeRange('time','17:35');

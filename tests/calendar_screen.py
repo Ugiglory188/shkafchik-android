@@ -122,3 +122,23 @@ with sync_playwright() as pw:
     assert page.locator('[aria-current=date][aria-pressed=true]').count() == 1
     assert not errors, errors
     print('PASS calendar fills, overflow, notes, order, recurrence, midnight, theme, today and day request')
+    page.click('#calendarMonth')
+    assert js("$('eventDateWheel').classList.contains('dark')")
+    page.select_option('#pickYear','2222')
+    page.select_option('#pickMonth','9')
+    page.click('#confirmEventDate')
+    assert js("dayKey(calendarSelected).startsWith('2222-09-')")
+    assert page.locator('.month-start,.month-end').count()==2
+    page.locator('.calendar-day.muted').first.click()
+    page.click('#fab')
+    assert js("draft.date===dayKey(calendarSelected) && draft.date.startsWith('2222-08-')")
+    page.click('#cancelEvent')
+    page.clock.set_fixed_time('2030-04-15T12:00:00')
+    page.click('#calendarToday')
+    assert page.locator('.calendar-event.elapsed').count()==2
+    assert page.locator('.calendar-event b:visible').count()==1
+    page.click('#openDay')
+    assert page.locator('.day-card.elapsed').count()==2
+    assert page.locator('.day-card b:visible').count()==1
+    assert not errors, errors
+    print('PASS month picker through 2222, adjacent day, plus, current and elapsed cards')

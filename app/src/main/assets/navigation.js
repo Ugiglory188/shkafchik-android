@@ -1,5 +1,5 @@
 let restoringNavigation=false;
-function navSnapshot(){return {folder:currentFolder,all:allMode,music:$('musicScreen').classList.contains('visible'),modal:[...document.querySelectorAll('.modal-wrap.show')].map(x=>x.id)}}
+function navSnapshot(){return {folder:currentFolder,all:allMode,modal:[...document.querySelectorAll('.modal-wrap.show')].map(x=>x.id)}}
 function pushNavigation(){if(!restoringNavigation)history.pushState({shkafchik:navSnapshot()},'','#app')}
 function openModal(id){
  workspaceMotion.stop();
@@ -46,7 +46,7 @@ window.addEventListener('popstate',async e=>{
   currentFolder=st.folder && db.folders.some(f=>f.id===st.folder&&!f.deletedAt)?st.folder:null;
   allMode=!!st.all;
   document.querySelectorAll('.modal-wrap').forEach(m=>m.classList.toggle('show',(st.modal||[]).includes(m.id)));
-  setBottomTab(st.music?'music':'home');render();
+  setBottomTab('home');render();
  }else{
   document.querySelectorAll('.modal-wrap').forEach(m=>m.classList.remove('show'));
   if(currentFolder){const path=folderPath(currentFolder);currentFolder=path.length>1?path[path.length-2].id:null}
@@ -74,12 +74,11 @@ new ResizeObserver(alignTab).observe(strip);
 function setBottomTab(tab){
  if($('createChoiceModal').classList.contains('show'))closeModal('createChoiceModal');
  document.body.classList.toggle('home-active',tab==='home');
- const music=tab==='music',calendar=tab==='calendar';
- $('musicScreen').classList.toggle('visible',music);
+ const calendar=tab==='calendar';
  $('calendarScreen').classList.toggle('visible',calendar);
- $('fab').style.display=(music||calendar)?'none':'';
+ $('fab').setAttribute('aria-controls',calendar?'eventModal':'createChoiceModal');
+ $('fab').setAttribute('aria-label',calendar?'Добавить событие':'Создать');
  $('homeNav').classList.toggle('active',tab==='home');
- $('musicNav').classList.toggle('active',music);
  $('calendarNav').classList.toggle('active',calendar);
  alignTab();
  for(const button of strip.children){
@@ -92,7 +91,7 @@ $('homeNav').onclick=()=>{
  if(currentFolder&&document.body.classList.contains('home-active'))return openHomeFolder(null);
  setBottomTab('home');allMode=false;currentFolder=null;render();pushNavigation();
 };
-$('musicNav').onclick=()=>{setBottomTab('music');pushNavigation()};
+
 
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>requestClose(b.dataset.close));
 const parentOffsets=new Map();
@@ -114,7 +113,7 @@ function renderBreadcrumb(){
  const path=folderPath(currentFolder);
  const root=document.createElement('button');
  root.className='crumb'+(currentFolder?'':' current');
- root.textContent='Главная';root.dataset.go='root';
+ root.textContent='Заметки';root.dataset.go='root';
  root.onclick=()=>openHomeFolder(null);
  const trail=$('breadcrumb');
  trail.replaceChildren(root);
