@@ -449,8 +449,9 @@ async function storeEvents(events,eventColors=db.eventColors,undoDeletes=activeD
  if(document.body.inert)return false;
  document.body.inert=true;
  try{
-  if(!await saveDatabase({...db,events,eventColors,undoDeletes}))return false;
-  Object.assign(db,{events,eventColors,undoDeletes});
+  if(!await saveDatabase({...db,events,eventColors,undoDeletes:undoDeletes.length?undoDeletes:undefined}))return false;
+  Object.assign(db,{events,eventColors});
+  if(undoDeletes.length)db.undoDeletes=undoDeletes;else delete db.undoDeletes;
   scanCalendarReminders();
   return true;
  }finally{document.body.inert=false}

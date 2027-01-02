@@ -11,7 +11,7 @@ function withDelete(state,op){
 function showUndo(){
  clearTimeout(undoTimer);
  const live=activeDeletes(db);
- db.undoDeletes=live;
+ if(live.length)db.undoDeletes=live;else delete db.undoDeletes;
  const bar=$('undoBar');
  bar.hidden=!live.length;
  if(!live.length)return;
@@ -135,7 +135,8 @@ async function restoreTrash(type,id,undo=null){
   if(!target||Date.now()-target.deletedAt>=trashLifetime)return false;
   if(undo&&target.deletedAt!==undo.deletedAt)return false;
   const recovery=undo||activeDeletes(s).find(x=>x.type===type&&x.id===id&&x.deletedAt===target.deletedAt);
-  s.undoDeletes=(s.undoDeletes||[]).filter(x=>x.type!==type||x.id!==id);
+  if(s.undoDeletes)s.undoDeletes=s.undoDeletes.filter(x=>x.type!==type||x.id!==id);
+  if(!s.undoDeletes?.length)delete s.undoDeletes;
   const folders=type==='folder'&&target.batch?new Set(descendants(id)):new Set();
   const restored=[];
   s.trash=s.trash.filter(t=>{
