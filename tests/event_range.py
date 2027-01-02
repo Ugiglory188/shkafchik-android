@@ -53,29 +53,30 @@ with sync_playwright() as pw:
       return ev.endManual && ev.endTime==='00:40' &&
        CalendarDates.coversDay(ev,new Date(2096,1,29,12),day) && !eventOccursOn(ev,day);
     }""")
-    js("editCalendarEvent(db.events[0].id)")
+    js("selectCalendarDate(new Date(2096,1,29));editCalendarEvent(db.events[0].id)")
     js("changeRange('date','2096-03-02')")
     assert page.is_disabled('#saveEvent')
     page.once('dialog', lambda d: d.accept())
     click('#cancelEvent')
-    js("editCalendarEvent(db.events[0].id)")
+    js("selectCalendarDate(new Date(2096,1,29));editCalendarEvent(db.events[0].id)")
     assert js("draft.date==='2096-02-29'")
     click('#allDay')
     assert not page.is_visible('#time')
     js("""async()=>{
       const write=Storage.prototype.setItem;
       Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};
-      try{await $('saveEvent').onclick()}finally{Storage.prototype.setItem=write}
+      try{$('saveEvent').onclick();await document.querySelector('[data-series-scope=all]').onclick()}finally{Storage.prototype.setItem=write}
     }""")
     assert js("!db.events[0].allDay && draft.allDay")
     click('#saveEvent')
+    click("[data-series-scope=all]")
     page.wait_for_function("db.events[0].allDay")
     assert not errors, errors
     print("PASS date/time controls, recurrence, overnight, backup, cancel, write failure, all day")
 
     # Full-screen event editor, shared theme and nested Back handling.
     click('#calendarNav')
-    js("localStorage.paperTheme='dark'; editCalendarEvent(db.events[0].id)")
+    js("localStorage.paperTheme='dark'; selectCalendarDate(new Date(2096,1,29)); editCalendarEvent(db.events[0].id)")
     page.set_viewport_size({"width": 320, "height": 640})
     assert js("""()=>{
       const editor=$('eventModal'),scroll=$('eventScroll');
@@ -103,10 +104,11 @@ with sync_playwright() as pw:
     assert page.is_visible('#eventModal')
     page.select_option('#eventReminder', '30')
     click('#saveEvent')
+    click("[data-series-scope=all]")
     page.wait_for_function("db.events[0].reminder===30")
     page.reload()
     page.wait_for_function("storageReady")
-    js("localStorage.paperTheme='light'; editCalendarEvent(db.events[0].id)")
+    js("localStorage.paperTheme='light'; selectCalendarDate(new Date(2096,1,29)); editCalendarEvent(db.events[0].id)")
     assert js("""getComputedStyle($('eventModal')).colorScheme==='light' &&
       db.eventColors[0]===selectedEventColor && $('eventRepeat').value==='weekly' &&
       $('eventReminder').value==='30' && $('allDay').checked""")

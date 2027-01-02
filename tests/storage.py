@@ -63,6 +63,7 @@ with sync_playwright() as pw:
         draft.date==='2096-02-29' && draft.time==='17:35' && draft.endTime==='18:35'""")
     probe.on("dialog", lambda dialog: dialog.accept())
     probe.evaluate("$('deleteEvent').click()")
+    probe.click('[data-series-scope="all"]')
     probe.wait_for_function("schedule.length===0")
     probe.evaluate("""async () => {
       $('homeNav').click();

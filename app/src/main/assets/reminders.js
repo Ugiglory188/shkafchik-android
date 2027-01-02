@@ -1,5 +1,5 @@
 function syncNativeReminders(snapshot){
- try{window.AndroidAPI?.syncReminders?.(JSON.stringify(snapshot.events||[]))}catch(e){console.warn('Напоминания не обновлены')}
+ try{window.AndroidAPI?.syncReminders?.(JSON.stringify([...CalendarSeries.entries(snapshot.events||[])]))}catch(e){console.warn('Напоминания не обновлены')}
 }
 
 function showNativeNotification(title,message,eventId){
@@ -53,7 +53,7 @@ function scanCalendarReminders(){
  for(let offset=0;offset<=1;offset++){
   const day=new Date(today.getFullYear(),today.getMonth(),today.getDate()+offset,12);
   const keyDate=dayKey(day);
-  for(const ev of db.events){
+  for(const ev of CalendarSeries.entries(db.events)){
    if(!eventOccursOn(ev,day))continue;
    const time=ev.allDay?'09:00':ev.time||'09:00';
    const parts=time.split(':').map(Number);
@@ -85,9 +85,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanCalend
 window.addEventListener('focus',scanCalendarReminders);
 
 window.openReminderEvent=function(id){
- const ev=(db.events||[]).find(x=>String(x.id)===String(id));
+ const [eventId,occurrence]=String(id).split('|');
+ const ev=Array.from(CalendarSeries.entries(db.events)).find(x=>x.id===eventId);
  if(!ev){console.warn('Reminder event not found',id);return false}
- const p=(ev.date||'').split('-').map(Number);
+ const p=(occurrence||ev.date||'').split('-').map(Number);
  if(p.length===3&&p.every(Number.isFinite)){
   calendarSelected=new Date(p[0],p[1]-1,p[2]);
   calendarCursor=new Date(p[0],p[1]-1,1);

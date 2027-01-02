@@ -91,6 +91,15 @@ public final class UpgradeRunner extends Instrumentation {
         Class<?> receiver = Class.forName("com.shkafchik.app.ReminderReceiver");
         java.lang.reflect.Method next = receiver.getDeclaredMethod("nextReminder", JSONObject.class);
         next.setAccessible(true);
+        java.time.LocalDate start = java.time.LocalDate.now().plusDays(3);
+        JSONObject skips = new JSONObject();
+        for (int i=0; i<5; i++) skips.put(start.plusDays(i).toString(), JSONObject.NULL);
+        JSONObject daily = new JSONObject().put("date", start.toString()).put("repeat","daily")
+            .put("exceptions", skips).put("allDay",true).put("time","18:00").put("reminder",30);
+        long expected = start.plusDays(5).atTime(8,30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        if ((long) next.invoke(null,daily) != expected) throw new AssertionError("Skipped five days");
+        daily.put("until",start.plusDays(5).toString());
+        if ((long) next.invoke(null,daily) != -1) throw new AssertionError("Series cutoff");
         for (String repeat : new String[]{"daily", "weekly", "monthly", "yearly", "none"}) {
             JSONObject event = new JSONObject().put("date", "2000-02-29")
                     .put("time", "09:00").put("repeat", repeat).put("reminder", 1440);
@@ -106,6 +115,51 @@ public final class UpgradeRunner extends Instrumentation {
                     occurrence.get(java.util.Calendar.DAY_OF_MONTH) != 29))
                 throw new AssertionError("Leap day");
         }
+    }
+
+    // Run last on the disposable emulator, with the real Android bridge and receiver.
+    private void checkBackgroundReminder(Activity activity) throws Exception {
+        android.app.NotificationManager nm = activity.getSystemService(android.app.NotificationManager.class);
+        if (!nm.areNotificationsEnabled()) throw new AssertionError("Notifications not granted");
+        execute("""
+            const due=new Date(Math.ceil((Date.now()+15000)/60000)*60000);
+            const time=String(due.getHours()).padStart(2,'0')+':'+String(due.getMinutes()).padStart(2,'0');
+            db.events.push({id:'bg_test',date:dayKey(due),time,title:'Calendar background check',repeat:'daily',reminder:0});
+            const key=dayKey(due);
+            const test={id:'bg_modified',date:key,time,title:'Original occurrence',repeat:'daily',reminder:0};
+            db.events.push(test);
+            await save();
+            test.exceptions={[key]:{date:key,time,title:'Changed occurrence',reminder:0,allDay:false}};
+            window.bgScheduled=await save();
+            """);
+        await("window.bgScheduled===true");
+        CountDownLatch stopped = new CountDownLatch(1);
+        activity.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityStopped(Activity a) { if (a == activity) stopped.countDown(); }
+            public void onActivityCreated(Activity a, Bundle b) {}
+            public void onActivityStarted(Activity a) {}
+            public void onActivityResumed(Activity a) {}
+            public void onActivityPaused(Activity a) {}
+            public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+            public void onActivityDestroyed(Activity a) {}
+        });
+        runOnMainSync(() -> activity.moveTaskToBack(true));
+        if (!stopped.await(10, TimeUnit.SECONDS)) throw new AssertionError("Activity did not stop");
+        long backgroundAt = System.currentTimeMillis();
+        long deadline = SystemClock.elapsedRealtime() + 100000;
+        boolean regular=false, modified=false;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                if (n.getPostTime() < backgroundAt) continue;
+                String title = n.getNotification().extras.getString(android.app.Notification.EXTRA_TITLE);
+                if ("Original occurrence".equals(title)) throw new AssertionError("Replaced alarm was delivered");
+                if ("Calendar background check".equals(title)) regular=true;
+                if ("Changed occurrence".equals(title)) modified=true;
+            }
+            if (regular && modified) { nm.cancelAll(); return; }
+            SystemClock.sleep(500);
+        }
+        throw new AssertionError("No matching notification while in background");
     }
 
     @Override public void onStart() {
@@ -258,6 +312,7 @@ public final class UpgradeRunner extends Instrumentation {
                     await("window.bridgeWrite===true");
                     await("textHost.querySelectorAll('figure img').length===2");
                     await("textHost.querySelector('img').naturalWidth>0");
+                    checkBackgroundReminder(activity);
                 } else throw new AssertionError("Unknown phase");
             }
             SystemClock.sleep(1500);
